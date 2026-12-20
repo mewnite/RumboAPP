@@ -567,6 +567,23 @@ class ApiProxyTest(unittest.TestCase):
                 self.proxy._search_places("Terminal Tres Cruces")
             self.assertIn("demasiado grande", context.exception.args[0])
 
+    def test_place_provider_logs_connection_reason_without_query(self):
+        with (
+            patch(
+                "tool.montevideo_api_proxy.urllib.request.urlopen",
+                side_effect=urllib.error.URLError("TLS handshake timeout"),
+            ),
+            self.assertLogs(level="WARNING") as logs,
+        ):
+            with self.assertRaises(ApiError) as context:
+                self.proxy._search_places("marcelino")
+        self.assertEqual(context.exception.status, 502)
+        joined = "\n".join(logs.output)
+        self.assertIn("Geocoding connection error", joined)
+        self.assertIn("TLS handshake timeout", joined)
+        self.assertIn("elapsed_ms=", joined)
+        self.assertNotIn("marcelino", joined)
+
     def test_geo_request_validates_bounds_and_normalizes_query(self):
         result = (200, "application/json", b"[]")
         with patch.object(self.proxy, "_live_request", return_value=result) as request:

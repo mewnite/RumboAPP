@@ -1167,6 +1167,7 @@ class ApiProxy:
                 },
             )
             self._last_place_request = time.monotonic()
+            started = self._last_place_request
             try:
                 with urllib.request.urlopen(request, timeout=20) as response:
                     body = response.read(1024 * 1024 + 1)
@@ -1178,13 +1179,32 @@ class ApiProxy:
                         body,
                     )
             except urllib.error.HTTPError as error:
+                elapsed_ms = int((time.monotonic() - started) * 1000)
+                logging.warning(
+                    "Geocoding HTTP error: host=%s is_photon=%s status=%s elapsed_ms=%d",
+                    provider_hostname or "unknown",
+                    is_photon,
+                    error.code,
+                    elapsed_ms,
+                )
                 if cached is not None:
                     return cached[1]
                 raise ApiError(
                     502,
                     f"El servicio de lugares respondió HTTP {error.code}.",
                 ) from None
-            except (urllib.error.URLError, TimeoutError):
+            except (urllib.error.URLError, TimeoutError) as error:
+                elapsed_ms = int((time.monotonic() - started) * 1000)
+                reason = getattr(error, "reason", error)
+                logging.warning(
+                    "Geocoding connection error: host=%s is_photon=%s "
+                    "type=%s reason=%r elapsed_ms=%d",
+                    provider_hostname or "unknown",
+                    is_photon,
+                    type(error).__name__,
+                    reason,
+                    elapsed_ms,
+                )
                 if cached is not None:
                     return cached[1]
                 raise ApiError(502, "No se pudo conectar al servicio de lugares.") from None
@@ -1208,6 +1228,12 @@ class ApiProxy:
                         body,
                     )
             except (json.JSONDecodeError, UnicodeDecodeError) as error:
+                logging.warning(
+                    "Geocoding invalid JSON: host=%s is_photon=%s error=%s",
+                    provider_hostname or "unknown",
+                    is_photon,
+                    error,
+                )
                 if cached is not None:
                     return cached[1]
                 raise ApiError(
