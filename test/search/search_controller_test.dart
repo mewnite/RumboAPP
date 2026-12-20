@@ -13,11 +13,13 @@ class MockPlaceSearchService implements PlaceSearchService {
     this.localDelay = Duration.zero,
     this.remoteDelay = Duration.zero,
     this.remoteFailure = false,
+    this.emptyLocalResults = false,
   });
 
   final Duration localDelay;
   final Duration remoteDelay;
   final bool remoteFailure;
+  final bool emptyLocalResults;
   int searchCalls = 0;
   int localCalls = 0;
   int remoteAbortSignals = 0;
@@ -65,6 +67,7 @@ class MockPlaceSearchService implements PlaceSearchService {
   }) async {
     localCalls++;
     if (localDelay > Duration.zero) await Future<void>.delayed(localDelay);
+    if (emptyLocalResults) return const [];
     return [
       SearchResult(
         id: 'local-$query',
@@ -121,6 +124,55 @@ void main() {
         );
         expect(mockService.searchCalls, 0);
         expect(mockService.localCalls, 1);
+      },
+    );
+
+    test(
+      'termina con estado vacío cuando no hay coincidencias locales',
+      () async {
+        final mockService = MockPlaceSearchService(emptyLocalResults: true);
+        final container = ProviderContainer(
+          overrides: [searchServiceProvider.overrideWithValue(mockService)],
+        );
+        addTearDown(container.dispose);
+        await container.read(remotePlaceSearchEnabledProvider.future);
+
+        container.read(searchControllerProvider.notifier).onQueryChanged('xyz');
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+
+        final state = container.read(searchControllerProvider);
+        expect(state.status, SearchStatus.empty);
+        expect(state.results, isEmpty);
+        expect(mockService.localCalls, 1);
+      },
+    );
+
+    test(
+      'mantiene resultados locales mientras carga la búsqueda remota',
+      () async {
+        final mockService = MockPlaceSearchService(
+          remoteDelay: const Duration(milliseconds: 80),
+        );
+        final container = ProviderContainer(
+          overrides: [searchServiceProvider.overrideWithValue(mockService)],
+        );
+        addTearDown(container.dispose);
+        await container.read(remotePlaceSearchEnabledProvider.future);
+
+        final notifier = container.read(searchControllerProvider.notifier);
+        notifier.onQueryChanged('Italia');
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+
+        final pendingSearch = notifier.searchRemote(query: 'Italia');
+        final loadingState = container.read(searchControllerProvider);
+        expect(loadingState.status, SearchStatus.loading);
+        expect(loadingState.results.single.id, 'local-Italia');
+
+        await pendingSearch;
+        expect(
+          container.read(searchControllerProvider).results.single.id,
+          'res-Italia',
+        );
       },
     );
 

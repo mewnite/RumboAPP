@@ -31,6 +31,70 @@ const shape = Shape(
 );
 
 void main() {
+  testWidgets('shows an accessible bus choice when several match', (
+    tester,
+  ) async {
+    BusPosition candidate(int code) => BusPosition(
+      sourceId: 'synthetic-$code',
+      companyCode: 1,
+      busCode: code,
+      variantId: 5221,
+      lineLabel: '522',
+      sublineDescription: '',
+      destinationCode: '',
+      destinationName: 'Centro',
+      lineTypeCode: 1,
+      lineTypeName: 'Ómnibus',
+      subsystemCode: 1,
+      subsystemName: 'STM',
+      latitude: -34.9,
+      longitude: -56.1,
+      speedKmh: 18,
+      receivedAt: DateTime.now(),
+    );
+    BusPosition? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('es', 'UY'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TripPlanDetails(
+              plan: _plan(DateTime.now(), walkingApproximate: false),
+              originName: 'Origen',
+              destinationName: 'Destino',
+              onChangeTrip: () {},
+              onCloseTrip: () {},
+              activeTripIsActive: true,
+              activeTripStopsRemaining: 3,
+              activeTripBusCandidates: [candidate(55), candidate(56)],
+              onSelectActiveTripBus: (bus) => selected = bus,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Hay varios buses cercanos de la línea 522. Confirmá cuál estás tomando.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Ómnibus no identificado; el avance usa el GPS del teléfono cuando hay señal.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Bus 522 · coche 55 · Centro'));
+    await tester.pump();
+
+    expect(selected?.busCode, 55);
+  });
+
   testWidgets('compact first ETA fits at minimum height on a 360x640 screen', (
     tester,
   ) async {
@@ -89,7 +153,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final eta = find.text('Llega en 10 min · Oficial');
+    final eta = find.text('Llega en 10 min · API STM (estimado)');
     expect(eta, findsOneWidget);
     expect(
       tester.getRect(eta).bottom,
@@ -156,7 +220,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Llega en 10 min · Oficial'), findsOneWidget);
+    expect(find.text('Llega en 10 min · API STM (estimado)'), findsOneWidget);
     final etaCard = tester.getRect(
       find.byKey(const ValueKey('trip-first-bus-eta')),
     );
@@ -212,10 +276,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Llega en 4 min · Oficial'), findsOneWidget);
+    expect(find.text('Llega en 4 min · API STM (estimado)'), findsOneWidget);
     expect(find.textContaining('No llegás a tiempo'), findsOneWidget);
     expect(
-      find.text('Siguiente ómnibus según STM: llega en 12 min · Oficial'),
+      find.text(
+        'Siguiente ómnibus según STM: llega en 12 min · API STM (estimado)',
+      ),
       findsOneWidget,
     );
     await tester.pumpWidget(const SizedBox.shrink());

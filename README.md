@@ -29,6 +29,11 @@ antes de instalarlo.
 
 > Las releases se generan automáticamente desde etiquetas `v*`. El APK actual
 > puede cambiar hasta que se configure una clave de firma de producción.
+>
+> **Aviso de licencia de datos (bloqueante para publicación):** la licencia y
+> las condiciones de uso del feed GTFS y API de transporte público del STM / IM
+> para distribución en producción siguen sin confirmar. Por ahora la app se
+> presenta como demostración técnica.
 
 ## Requisitos
 
@@ -177,8 +182,13 @@ ubicación bajo demanda. Cuando se configura el proxy local, consulta las
 posiciones de la flota STM cada 10 segundos y filtra en el dispositivo las
 unidades a 2 km del centro actual; no dibuja la flota como puntos sobre el mapa.
 El panel puede listar hasta ocho unidades cercanas con destino, línea, velocidad
-y hora de recepción; no es una ETA ni un horario de llegada a parada. También
-lista las paradas cercanas y sus líneas GTFS; al expandir una línea se pueden
+y hora de recepción; no es una ETA ni un horario de llegada a parada. El detalle
+de una parada combina horarios GTFS con la ETA de la API y estimaciones GPS
+locales. Cada fila identifica la fuente; el símbolo ✓ aparece solo si la
+respuesta incluye coordenadas y el GTFS confirma la línea, variante y parada.
+Es una coincidencia de recorrido, no una garantía de llegada. La ETA se consulta
+como máximo cada 30 segundos mientras el detalle está abierto; el mapa pausa
+su sondeo en ese momento. También lista las paradas cercanas y sus líneas GTFS; al expandir una línea se pueden
 ver sus destinos y dibujar la geometría del recorrido elegido. El selector de
 tema claro, oscuro o del sistema persiste localmente; texto e íconos usan los
 colores de contraste del tema activo.
@@ -190,6 +200,11 @@ mapa y una parada abre su detalle. La lista se guarda como JSON en
 `shared_preferences`, solo en el dispositivo: no se envía a ningún servidor.
 Deslizar un favorito lo elimina y ofrece «Deshacer»; mantener presionado
 permite renombrarlo.
+
+En Ajustes, **Tickets y colaboración** permite describir una idea, una mejora o
+una forma de ayudar. El botón prepara un correo para `pabluchin16@gmail.com` en
+la app de correo instalada; la persona revisa y envía el borrador. Rumbo no lo
+envía automáticamente ni almacena el contenido localmente.
 
 Las dos variantes de estilo, la atribución y el centro/zoom se cambian en
 `lib/core/config/map_config.dart`. OpenFreeMap no requiere clave, pero ofrece el
@@ -323,8 +338,12 @@ advertencia, pero no se asocia con un vehículo. En tests se usa un código fake
 El cliente de tiempo real consume `GET /api/buses?format=geojson` a través del
 proxy local (que reenvía a `/buses` del upstream); no usa `/buses/geo`, marcado
 como obsoleto en el manual de la API.
-El parser asigna la hora local de recepción y conserva `frecuencia`/`version`
-como campos raw sin interpretar. El mapa dibuja hasta 60 marcadores de buses visibles de la API; con GTFS cargado prioriza las líneas de las paradas del área. El filtrado de zona ocurre localmente en el dispositivo.
+El parser reconoce `busId` con formato `bus:empresa:unidad`, `lineVariantId`,
+`timestamp` y los campos de la respuesta en vivo; si no hay una hora de origen
+válida, usa la hora local de recepción. Conserva los campos de frecuencia y
+versión como datos crudos sin interpretar. El mapa dibuja hasta 60 marcadores
+de buses visibles de la API; con GTFS cargado prioriza las líneas de las paradas
+del área. El filtrado de zona ocurre localmente en el dispositivo.
 
 ### Viaje activo y avisos de bajada
 

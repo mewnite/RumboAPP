@@ -32,6 +32,7 @@ import '../../../features/trip_planner/domain/walk_graph_worker.dart';
 import '../../../features/trip_planner/presentation/walk_graph_provider.dart';
 import '../../../features/trip_planner/presentation/walking_red_status_provider.dart';
 import '../../../features/trip_planner/presentation/trip_plan_details.dart';
+import '../../../features/trip_detail/data/active_trip_storage.dart';
 import '../../../features/trip_detail/presentation/active_trip_controller.dart';
 import '../../../features/trip_planner/presentation/trip_search_sheet.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -998,19 +999,67 @@ class _MapScreenState extends ConsumerState<MapScreen>
       _showMessage(l10n.activeTripRouteUnavailable);
       return;
     }
-    late final List<Stop> variantStops;
-    try {
-      variantStops = await ref.read(variantStopsProvider(variant.id).future);
-    } on Exception {
-      if (mounted) _showMessage(l10n.activeTripRouteUnavailable);
+    final rides = <ActiveTripRide>[];
+    Stop? firstRideDestination;
+    for (final leg in transitLegs) {
+      final legVariant = leg.variant;
+      final legDestination = leg.toStop;
+      if (legVariant == null || legDestination == null) continue;
+      late final List<Stop> legStops;
+      try {
+        legStops = await ref.read(variantStopsProvider(legVariant.id).future);
+      } on Exception {
+        if (leg == finalLeg) {
+          if (mounted) _showMessage(l10n.activeTripRouteUnavailable);
+          return;
+        }
+        continue;
+      }
+      if (!mounted) return;
+      var legShape = leg.shape ?? _tripPlanShapes[legVariant.id];
+      if (legShape == null) {
+        try {
+          legShape = await ref.read(routeShapeProvider(legVariant.id).future);
+        } on Exception {
+          legShape = null;
+        }
+      }
+      if (!mounted) return;
+      final legLineLabel = leg.route == null
+          ? null
+          : leg.route!.shortName.isEmpty
+          ? leg.route!.id
+          : leg.route!.shortName;
+      rides.add(
+        ActiveTripRide(
+          variantStops: List.unmodifiable(legStops),
+          destinationStopId: legDestination.id,
+          targetStopName: legDestination.name,
+          boardingStopId: leg.fromStop?.id,
+          lineLabel: legLineLabel,
+          externalVariantId:
+              legVariant.externalVariantId ??
+              int.tryParse(legVariant.shapeId ?? ''),
+          shape: legShape,
+        ),
+      );
+      firstRideDestination ??= legDestination;
+    }
+    if (rides.isEmpty || firstRideDestination == null) {
+      _showMessage(l10n.activeTripRouteUnavailable);
       return;
     }
-    if (!mounted) return;
+    final firstRide = rides.first;
     final result = await ref
         .read(activeTripControllerProvider.notifier)
         .start(
-          variantStops: variantStops,
-          destinationStop: destinationStop,
+          variantStops: firstRide.variantStops,
+          destinationStop: firstRideDestination,
+          boardingStopId: firstRide.boardingStopId,
+          shape: firstRide.shape,
+          lineLabel: firstRide.lineLabel,
+          externalVariantId: firstRide.externalVariantId,
+          rides: rides,
           progressTitle: l10n.activeTripNotificationTitle,
           progressBody: l10n.activeTripNotificationProgress(
             '{stops}',
@@ -1128,6 +1177,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
 
   Future<void> _showStopDetails(Stop stop) async {
     setState(() => _selectedStopId = stop.id);
+    ref.read(liveBusesControllerProvider.notifier).pausePolling();
     var shouldPlan = false;
     await showModalBottomSheet<void>(
       context: context,
@@ -1145,7 +1195,10 @@ class _MapScreenState extends ConsumerState<MapScreen>
         },
       ),
     );
-    if (mounted) setState(() => _selectedStopId = null);
+    if (mounted) {
+      setState(() => _selectedStopId = null);
+      _syncRealtimePolling();
+    }
     if (mounted && shouldPlan) {
       await _showTripSearch(destination: TripEndpoint.fromStop(stop));
     }
@@ -2158,7 +2211,10 @@ class _MapScreenState extends ConsumerState<MapScreen>
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         minHeight: 48,
-                        maxWidth: MediaQuery.sizeOf(context).width - 32,
+                        maxWidth: math.max(
+                          0.0,
+                          MediaQuery.sizeOf(context).width - 32,
+                        ),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -2277,6 +2333,19 @@ class _MapScreenState extends ConsumerState<MapScreen>
                           },
                           activeTripIsActive: activeTrip.isActive,
                           activeTripStopsRemaining: activeTrip.stopsRemaining,
+                          activeTripTargetStopName: activeTrip.targetStopName,
+                          activeTripNextStopName: activeTrip.nextStopName,
+                          activeTripBusLine: activeTrip.busLine,
+                          activeTripBusCode: activeTrip.busCode,
+                          activeTripBusCandidates: activeTrip.busCandidates,
+                          activeTripProgress: activeTrip.isActive
+                              ? activeTrip.progress
+                              : null,
+                          onSelectActiveTripBus: (candidate) => unawaited(
+                            ref
+                                .read(activeTripControllerProvider.notifier)
+                                .selectBus(candidate),
+                          ),
                           onStartActiveTrip:
                               _selectedTripPlan!.legs.any(
                                 (leg) =>
@@ -2350,6 +2419,23 @@ class _MapScreenState extends ConsumerState<MapScreen>
                               activeTrip.targetStopName ??
                                   l10n.tripDetailUnknownStop,
                             ),
+                            progress: activeTrip.progress,
+                            nextStopLabel: activeTrip.nextStopName == null
+                                ? null
+                                : l10n.activeTripNextStop(
+                                    activeTrip.nextStopName!,
+                                  ),
+                            busLabel:
+                                activeTrip.busLine == null ||
+                                    activeTrip.busCode == null
+                                ? null
+                                : l10n.activeTripBusDetected(
+                                    activeTrip.busLine!,
+                                    activeTrip.busCode!,
+                                  ),
+                            gpsSourceLabel: activeTrip.busLine == null
+                                ? l10n.activeTripPhoneGpsFallback
+                                : null,
                           ),
                           const SizedBox(height: 8),
                           PrimaryActionButton(

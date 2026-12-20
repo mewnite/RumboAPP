@@ -59,6 +59,27 @@ RealtimeSnapshot parseStmOnlineGeoJson(
     return null;
   }
 
+  /// La API puede publicar `busId` como `"bus:empresa:unidad"` o
+  /// `"empresa:unidad"`; el código de unidad es el último segmento.
+  ({int company, int bus})? parseBusIdentity(Object? value) {
+    if (value is num) {
+      final parsed = intValue(value);
+      return parsed == null ? null : (company: 0, bus: parsed);
+    }
+    if (value is String) {
+      final match = RegExp(
+        r'^\s*(?:bus\s*:\s*)?(?:(\d+)\s*:\s*)?(\d+)\s*$',
+        caseSensitive: false,
+      ).firstMatch(value);
+      if (match == null) return null;
+      final bus = int.tryParse(match.group(2)!);
+      if (bus == null) return null;
+      final company = int.tryParse(match.group(1) ?? '') ?? 0;
+      return (company: company, bus: bus);
+    }
+    return null;
+  }
+
   for (final rawFeature in decoded['features'] as List) {
     if (rawFeature is! Map<String, dynamic>) {
       discard('feature_malformada');
@@ -102,13 +123,21 @@ RealtimeSnapshot parseStmOnlineGeoJson(
       continue;
     }
     final id = properties['id'];
-    final company = intValue(properties['codigoEmpresa']) ?? 0;
-    final bus = intValue(properties['codigoBus'] ?? properties['busId']);
+    final busIdentity = parseBusIdentity(
+      properties['codigoBus'] ?? properties['busId'],
+    );
+    final fieldCompany =
+        intValue(properties['codigoEmpresa']) ??
+        intValue(properties['companyId']) ??
+        0;
+    final company = fieldCompany > 0 ? fieldCompany : busIdentity?.company ?? 0;
+    final bus = busIdentity?.bus;
     final variant = intValue(
       properties['variante'] ?? properties['lineVariantId'],
     );
     final destinationCode =
         stringValue(properties['destino']) ??
+        stringValue(properties['destinationId']) ??
         stringValue(properties['destination']) ??
         '';
     final lineType = intValue(properties['tipoLinea']) ?? 0;
@@ -127,8 +156,15 @@ RealtimeSnapshot parseStmOnlineGeoJson(
         '';
     final lineTypeName = stringValue(properties['tipoLineaDesc']) ?? 'Ómnibus';
     final subsystemName =
-        stringValue(properties['subsistemaDesc'] ?? properties['company']) ??
+        stringValue(
+          properties['subsistemaDesc'] ??
+              properties['subsystem'] ??
+              properties['company'],
+        ) ??
         'STM';
+    final reportedAt = DateTime.tryParse(
+      stringValue(properties['timestamp']) ?? '',
+    );
     if (id == null ||
         bus == null ||
         variant == null ||
@@ -159,10 +195,12 @@ RealtimeSnapshot parseStmOnlineGeoJson(
       latitude: latitude,
       longitude: longitude,
       speedKmh: speed,
-      receivedAt: receivedAt,
+      receivedAt: reportedAt ?? receivedAt,
       rawExtras: <String, Object?>{
         if (properties.containsKey('frecuencia'))
           'frecuencia': properties['frecuencia'],
+        if (properties.containsKey('frecuency'))
+          'frecuency': properties['frecuency'],
         if (properties.containsKey('version')) 'version': properties['version'],
       },
     );

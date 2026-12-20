@@ -67,6 +67,8 @@ class ArrivalRow extends StatelessWidget {
     required this.lineColor,
     required this.destination,
     required this.arrivalLabel,
+    this.statusIcon,
+    this.statusLabel,
     this.onTap,
     super.key,
   });
@@ -75,6 +77,8 @@ class ArrivalRow extends StatelessWidget {
   final Color lineColor;
   final String destination;
   final String arrivalLabel;
+  final IconData? statusIcon;
+  final String? statusLabel;
   final VoidCallback? onTap;
 
   @override
@@ -82,7 +86,9 @@ class ArrivalRow extends StatelessWidget {
     container: true,
     button: onTap != null,
     excludeSemantics: true,
-    label: '$lineLabel, $destination, $arrivalLabel',
+    label:
+        '$lineLabel, $destination, $arrivalLabel'
+        '${statusLabel == null ? '' : ', $statusLabel'}',
     onTap: onTap,
     child: ExcludeSemantics(
       child: InkWell(
@@ -96,19 +102,50 @@ class ArrivalRow extends StatelessWidget {
                 LineChip(label: lineLabel, backgroundColor: lineColor),
                 const SizedBox(width: AppTokens.space12),
                 Expanded(
-                  child: Text(
-                    destination,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        destination,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      Text(
+                        arrivalLabel,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      if (statusIcon != null && statusLabel != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                statusIcon,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  statusLabel!,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: AppTokens.space8),
-                Text(
-                  arrivalLabel,
-                  textAlign: TextAlign.end,
-                  style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(color: Theme.of(context).colorScheme.primary),
                 ),
               ],
             ),
@@ -435,6 +472,9 @@ class TripProgressCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.progress,
+    this.nextStopLabel,
+    this.busLabel,
+    this.gpsSourceLabel,
     super.key,
   });
 
@@ -442,33 +482,97 @@ class TripProgressCard extends StatelessWidget {
   final String subtitle;
   final double? progress;
 
+  /// Texto ya localizado, por ejemplo «Próxima parada: Tres Cruces».
+  final String? nextStopLabel;
+
+  /// Texto ya localizado con la línea y el coche detectados.
+  final String? busLabel;
+  final String? gpsSourceLabel;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    excludeSemantics: true,
-    label: '$title. $subtitle',
-    value: progress == null ? null : '${(progress! * 100).round()}%',
-    child: Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppTokens.space16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppTokens.space4),
-            Text(
-              subtitle,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondaryColor = theme.colorScheme.onSurfaceVariant;
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: [
+        title,
+        subtitle,
+        ?nextStopLabel,
+        ?busLabel,
+        ?gpsSourceLabel,
+      ].join('. '),
+      value: progress == null ? null : '${(progress! * 100).round()}%',
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppTokens.space16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleMedium),
+              const SizedBox(height: AppTokens.space4),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: secondaryColor,
+                ),
               ),
-            ),
-            if (progress != null) ...[
-              const SizedBox(height: AppTokens.space12),
-              LinearProgressIndicator(value: progress!.clamp(0, 1)),
+              if (nextStopLabel != null) ...[
+                const SizedBox(height: AppTokens.space8),
+                _ProgressDetailRow(
+                  icon: Symbols.signpost_rounded,
+                  label: nextStopLabel!,
+                ),
+              ],
+              if (busLabel != null) ...[
+                const SizedBox(height: AppTokens.space4),
+                _ProgressDetailRow(
+                  icon: Symbols.directions_bus_rounded,
+                  label: busLabel!,
+                ),
+              ],
+              if (gpsSourceLabel != null) ...[
+                const SizedBox(height: AppTokens.space4),
+                _ProgressDetailRow(
+                  icon: Symbols.my_location_rounded,
+                  label: gpsSourceLabel!,
+                ),
+              ],
+              if (progress != null) ...[
+                const SizedBox(height: AppTokens.space12),
+                LinearProgressIndicator(value: progress!.clamp(0, 1)),
+              ],
             ],
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _ProgressDetailRow extends StatelessWidget {
+  const _ProgressDetailRow({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: AppTokens.space8),
+        Expanded(
+          child: Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

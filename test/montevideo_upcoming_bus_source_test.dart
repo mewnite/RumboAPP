@@ -45,6 +45,32 @@ void main() {
     },
   );
 
+  test('accepts the "company:bus" identity returned by the live API', () async {
+    final source = MontevideoUpcomingBusSource(
+      'https://example.test/api',
+      client: MockClient(
+        (_) async => http.Response(
+          '[{"busId":"10:53","lineVariantId":8496,"line":"427",'
+          '"destination":"UAM","eta":2111,'
+          '"location":{"type":"Point","coordinates":[-56.100475,-34.878895]}}]',
+          200,
+        ),
+      ),
+    );
+    addTearDown(source.close);
+
+    final arrivals = await source.upcomingForStop(
+      stopId: '3933',
+      lines: const {'427'},
+      amountPerLine: 5,
+    );
+
+    expect(arrivals.single.busId, 53);
+    expect(arrivals.single.lineVariantId, 8496);
+    expect(arrivals.single.line, '427');
+    expect(arrivals.single.etaSeconds, 2111);
+  });
+
   test(
     'matches the captured arrival to the same live-bus identity and position',
     () async {

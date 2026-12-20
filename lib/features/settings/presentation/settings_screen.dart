@@ -146,6 +146,27 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             Card(
+              child: ListTile(
+                leading: Icon(
+                  Symbols.volunteer_activism_rounded,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                title: Text(
+                  l10n.ticketsTitle,
+                  style: theme.textTheme.bodyLarge?.copyWith(color: onSurface),
+                ),
+                subtitle: Text(
+                  l10n.ticketsSettingsDescription,
+                  style: secondaryBodyStyle,
+                ),
+                trailing: Icon(
+                  Symbols.chevron_right_rounded,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                onTap: () => context.push('/settings/tickets'),
+              ),
+            ),
+            Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: feedState.when(

@@ -14,6 +14,7 @@ import '../../../features/map/data/connectivity_provider.dart';
 import '../../../features/map/presentation/live_buses_controller.dart';
 import '../../../features/settings/presentation/privacy_preferences.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../data/official_stop_arrival_mapper.dart';
 import '../data/transit_arrivals_source.dart';
 import '../domain/transit_models.dart';
 import 'transit_repository_provider.dart';
@@ -131,6 +132,8 @@ class StopDetailsSheet extends ConsumerWidget {
                                     ? null
                                     : () => onRouteSelected!(route),
                                 child: Center(
+                                  widthFactor: 1,
+                                  heightFactor: 1,
                                   child: LineChip(
                                     label: route.shortName.isEmpty
                                         ? route.id
@@ -147,27 +150,24 @@ class StopDetailsSheet extends ConsumerWidget {
                       ),
               ),
               const SizedBox(height: 20),
-              Text(
-                l10n.stopDetailArrivals,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
               details.when(
-                loading: () => const _DetailsLoading(),
+                loading: () => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.stopDetailArrivals,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    const _DetailsLoading(),
+                  ],
+                ),
                 error: (error, _) => const SizedBox.shrink(),
-                data: (data) => data.arrivals.isEmpty
-                    ? Text(l10n.stopDetailNoService)
-                    : Column(
-                        children: [
-                          for (final arrival in data.arrivals.take(8))
-                            ArrivalRow(
-                              lineLabel: arrival.routeLabel,
-                              lineColor: Theme.of(context).colorScheme.primary,
-                              destination: arrival.destination,
-                              arrivalLabel: _arrivalLabel(l10n, arrival),
-                            ),
-                        ],
-                      ),
+                data: (data) => _StopArrivalsSection(
+                  stop: stop,
+                  routes: data.routes,
+                  fallbackArrivals: data.arrivals,
+                ),
               ),
               const SizedBox(height: 20),
               Wrap(
@@ -205,9 +205,246 @@ class StopDetailsSheet extends ConsumerWidget {
   }
 }
 
+class _StopArrivalsSection extends ConsumerStatefulWidget {
+  const _StopArrivalsSection({
+    required this.stop,
+    required this.routes,
+    required this.fallbackArrivals,
+  });
+
+  final Stop stop;
+  final List<Route> routes;
+  final List<StopArrival> fallbackArrivals;
+
+  @override
+  ConsumerState<_StopArrivalsSection> createState() =>
+      _StopArrivalsSectionState();
+}
+
+class _StopArrivalsSectionState extends ConsumerState<_StopArrivalsSection> {
+  static const _pollInterval = Duration(seconds: 30);
+
+  Timer? _pollTimer;
+  List<StopArrival> _officialGpsArrivals = const [];
+  bool _loading = false;
+  bool _apiUnavailable = false;
+  bool _requestInFlight = false;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_refreshOfficialArrivals());
+    });
+    _pollTimer = Timer.periodic(_pollInterval, (_) {
+      unawaited(_refreshOfficialArrivals());
+    });
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    _generation++;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final liveEnabled =
+        ref.watch(liveBusesEnabledProvider).asData?.value ?? true;
+    ref.listen(liveBusesEnabledProvider, (previous, next) {
+      if (next.asData?.value == false) {
+        _clearOfficialArrivals();
+      } else {
+        unawaited(_refreshOfficialArrivals());
+      }
+    });
+    ref.listen(networkAvailableProvider, (previous, next) {
+      if (next.asData?.value == false) {
+        _clearOfficialArrivals(markUnavailable: true);
+      } else if (next.asData?.value == true) {
+        unawaited(_refreshOfficialArrivals());
+      }
+    });
+
+    final arrivals = mergeStopArrivals(
+      scheduledAndGps: widget.fallbackArrivals,
+      officialGps: liveEnabled ? _officialGpsArrivals : const [],
+    );
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.stopDetailArrivals,
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('stop-arrival-refresh'),
+              tooltip: l10n.actionRetry,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: _requestInFlight
+                  ? null
+                  : () => unawaited(_refreshOfficialArrivals()),
+              icon: _requestInFlight
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Symbols.refresh_rounded),
+            ),
+          ],
+        ),
+        Text(
+          l10n.stopArrivalGpsLegend,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        if (_loading && liveEnabled)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              l10n.stopArrivalApiLoading,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        if (_apiUnavailable && liveEnabled)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              l10n.stopArrivalApiUnavailable,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+        if (arrivals.isEmpty)
+          Text(l10n.stopDetailNoService)
+        else
+          Column(
+            children: [
+              for (final arrival in arrivals)
+                ArrivalRow(
+                  lineLabel: arrival.routeLabel,
+                  lineColor: theme.colorScheme.primary,
+                  destination: arrival.destination,
+                  arrivalLabel: _arrivalLabel(l10n, arrival),
+                  statusIcon: arrival.isLive && arrival.servesSearchedStop
+                      ? Symbols.verified_rounded
+                      : null,
+                  statusLabel: arrival.isLive && arrival.servesSearchedStop
+                      ? l10n.stopArrivalGpsRouteMatched
+                      : null,
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Future<void> _refreshOfficialArrivals() async {
+    if (_requestInFlight || !mounted) return;
+    final liveEnabled =
+        ref.read(liveBusesEnabledProvider).asData?.value ?? true;
+    final online = ref.read(networkAvailableProvider).asData?.value;
+    if (!liveEnabled || online == false || widget.routes.isEmpty) {
+      _clearOfficialArrivals(markUnavailable: online == false);
+      return;
+    }
+    if (!RegExp(r'^\d+$').hasMatch(widget.stop.id)) {
+      _clearOfficialArrivals();
+      return;
+    }
+
+    final lines = widget.routes
+        .map((route) => route.shortName.isEmpty ? route.id : route.shortName)
+        .where((line) => line.trim().isNotEmpty)
+        .toSet();
+    if (lines.isEmpty) return;
+
+    _requestInFlight = true;
+    final generation = ++_generation;
+    setState(() {
+      _loading = true;
+      _apiUnavailable = false;
+    });
+    final source = ref.read(officialUpcomingBusArrivalsSourceFactoryProvider)();
+    try {
+      final lastLiveUpdate = ref
+          .read(liveBusesControllerProvider)
+          .lastUpdatedAt;
+      if (lastLiveUpdate != null) {
+        final waitForProxySlot = lastLiveUpdate
+            .add(const Duration(seconds: 10))
+            .difference(DateTime.now());
+        if (waitForProxySlot > Duration.zero) {
+          await Future<void>.delayed(waitForProxySlot);
+        }
+      }
+      if (!mounted || generation != _generation) return;
+
+      final apiArrivals = await source.upcomingForStop(
+        stopId: widget.stop.id,
+        lines: lines,
+        amountPerLine: 5,
+      );
+      final mapped = await mapOfficialStopArrivals(
+        repository: ref.read(transitRepositoryProvider),
+        stop: widget.stop,
+        routes: widget.routes,
+        arrivals: apiArrivals,
+        now: DateTime.now(),
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _officialGpsArrivals = mapped;
+        _apiUnavailable = false;
+      });
+    } on Exception {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _officialGpsArrivals = const [];
+        _apiUnavailable = true;
+      });
+    } finally {
+      source.close();
+      if (generation == _generation) {
+        _requestInFlight = false;
+        if (mounted) setState(() => _loading = false);
+      }
+    }
+  }
+
+  void _clearOfficialArrivals({bool markUnavailable = false}) {
+    _generation++;
+    _requestInFlight = false;
+    if (!mounted) return;
+    setState(() {
+      _officialGpsArrivals = const [];
+      _loading = false;
+      _apiUnavailable = markUnavailable;
+    });
+  }
+}
+
 String _arrivalLabel(AppLocalizations l10n, StopArrival arrival) {
   final seconds = arrival.departureTime.difference(DateTime.now()).inSeconds;
   final minutes = (seconds / 60).ceil().clamp(0, 999);
+  if (arrival.isOfficialApi) {
+    return l10n.stopArrivalApiGpsMinutes(minutes);
+  }
   if (arrival.isLive) {
     final low = arrival.etaMinMinutes ?? minutes;
     final high = arrival.etaMaxMinutes ?? minutes;

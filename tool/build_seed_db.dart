@@ -41,8 +41,17 @@ const _schema = [
   "CREATE TABLE feed_metadata(source TEXT,version TEXT,downloaded_at TEXT,etag TEXT,valid_until TEXT,stop_count INTEGER,route_count INTEGER,variant_count INTEGER,trip_count INTEGER,stop_time_count INTEGER,shape_point_count INTEGER,calendar_count INTEGER,warning_count INTEGER,synthetic INTEGER)",
 ];
 
-Future<void> main() async {
-  if (transitConfig.url.isEmpty) {
+Future<void> main(List<String> args) async {
+  String? localZipPath;
+  for (var i = 0; i < args.length; i++) {
+    final arg = args[i];
+    if (arg == "--gtfs-zip" && i + 1 < args.length) {
+      localZipPath = args[++i];
+    } else if (arg.startsWith("--gtfs-zip=")) {
+      localZipPath = arg.substring("--gtfs-zip=".length);
+    }
+  }
+  if (localZipPath == null && transitConfig.url.isEmpty) {
     stderr.writeln(
       "transitConfig.url is empty; set RUMBO_API_BASE_URL to the GTFS proxy.",
     );
@@ -51,17 +60,7 @@ Future<void> main() async {
   }
   final client = http.Client();
   try {
-    final request = http.Request("GET", Uri.parse(transitConfig.url))
-      ..headers["User-Agent"] = "Rumbo/1.0 (app de transporte)";
-    final response = await client
-        .send(request)
-        .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 60));
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      stderr.writeln("GTFS download failed: HTTP ${response.statusCode}");
-      exitCode = 1;
-      return;
-    }
+    String? etag;
     final zipPath = p.join(
       Directory.systemTemp.path,
       "rumbo-build_seed_gtfs.zip",
@@ -70,7 +69,30 @@ Future<void> main() async {
       Directory.systemTemp.path,
       "rumbo-build_seed_stop_times.jsonl",
     );
-    await File(zipPath).writeAsBytes(response.bodyBytes, flush: true);
+    if (localZipPath != null) {
+      final sourceZip = File(localZipPath);
+      if (!sourceZip.existsSync()) {
+        stderr.writeln("Local GTFS zip not found: $localZipPath");
+        exitCode = 1;
+        return;
+      }
+      sourceZip.copySync(zipPath);
+      stdout.writeln("seed_gtfs_source=local:$localZipPath");
+    } else {
+      final request = http.Request("GET", Uri.parse(transitConfig.url))
+        ..headers["User-Agent"] = "Rumbo/1.0 (app de transporte)";
+      final response = await client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 60));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        stderr.writeln("GTFS download failed: HTTP ${response.statusCode}");
+        exitCode = 1;
+        return;
+      }
+      etag = response.headers["etag"];
+      await File(zipPath).writeAsBytes(response.bodyBytes, flush: true);
+    }
     var parsed = parseGtfsZipFileToFile({
       "zipPath": zipPath,
       "stopTimesPath": spoolPath,
@@ -232,7 +254,7 @@ Future<void> main() async {
           transitConfig.sourceName,
           parsed.feedInfo.version,
           DateTime.now().toIso8601String(),
-          response.headers["etag"],
+          etag,
           validUntil?.toIso8601String(),
           parsed.stops.length,
           parsed.routes.length,

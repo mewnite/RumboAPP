@@ -26,8 +26,15 @@ class TripPlanDetails extends StatelessWidget {
     this.onSwapTrip,
     this.activeTripIsActive = false,
     this.activeTripStopsRemaining,
+    this.activeTripTargetStopName,
+    this.activeTripNextStopName,
+    this.activeTripBusLine,
+    this.activeTripBusCode,
+    this.activeTripBusCandidates = const [],
+    this.activeTripProgress,
     this.onStartActiveTrip,
     this.onStopActiveTrip,
+    this.onSelectActiveTripBus,
     this.livePositions = const [],
     this.tripPlanShapes = const {},
     super.key,
@@ -41,8 +48,15 @@ class TripPlanDetails extends StatelessWidget {
   final VoidCallback? onSwapTrip;
   final bool activeTripIsActive;
   final int? activeTripStopsRemaining;
+  final String? activeTripTargetStopName;
+  final String? activeTripNextStopName;
+  final String? activeTripBusLine;
+  final int? activeTripBusCode;
+  final List<BusPosition> activeTripBusCandidates;
+  final double? activeTripProgress;
   final VoidCallback? onStartActiveTrip;
   final VoidCallback? onStopActiveTrip;
+  final ValueChanged<BusPosition>? onSelectActiveTripBus;
   final List<BusPosition> livePositions;
   final Map<String, Shape> tripPlanShapes;
 
@@ -57,6 +71,7 @@ class TripPlanDetails extends StatelessWidget {
     final secondaryStyle = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    final activeTripTarget = activeTripTargetStopName ?? destinationName;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -77,7 +92,74 @@ class TripPlanDetails extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        if (firstTransitLegIndex >= 0)
+        if (activeTripIsActive && activeTripStopsRemaining != null) ...[
+          TripProgressCard(
+            title: l10n.activeTripNotificationTitle,
+            subtitle: activeTripStopsRemaining! <= 0
+                ? l10n.activeTripArrived(activeTripTarget)
+                : activeTripStopsRemaining == 1
+                ? l10n.activeTripStopsRemainingOne(activeTripTarget)
+                : l10n.activeTripStopsRemaining(
+                    activeTripStopsRemaining!,
+                    activeTripTarget,
+                  ),
+            progress: activeTripProgress,
+            nextStopLabel: activeTripNextStopName == null
+                ? null
+                : l10n.activeTripNextStop(activeTripNextStopName!),
+            busLabel: activeTripBusLine == null || activeTripBusCode == null
+                ? null
+                : l10n.activeTripBusDetected(
+                    activeTripBusLine!,
+                    activeTripBusCode!,
+                  ),
+            gpsSourceLabel: activeTripBusLine == null
+                ? l10n.activeTripPhoneGpsFallback
+                : null,
+          ),
+          if (activeTripBusCandidates.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Card(
+              color: theme.colorScheme.surfaceContainerLow,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l10n.activeTripConfirmBus(
+                        activeTripBusCandidates.first.lineLabel,
+                      ),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    for (final candidate in activeTripBusCandidates) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: onSelectActiveTripBus == null
+                            ? null
+                            : () => onSelectActiveTripBus!(candidate),
+                        child: Text(
+                          [
+                            l10n.activeTripBusDetected(
+                              candidate.lineLabel,
+                              candidate.busCode,
+                            ),
+                            if (candidate.destinationName.isNotEmpty)
+                              candidate.destinationName,
+                          ].join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+        ],
+        if (!activeTripIsActive && firstTransitLegIndex >= 0)
           _TripLegEtaCard(
             plan: plan,
             legIndex: firstTransitLegIndex,
@@ -192,14 +274,6 @@ class TripPlanDetails extends StatelessWidget {
         const SizedBox(height: 4),
         Text(l10n.tripDetailScheduleNotice, style: secondaryStyle),
         const SizedBox(height: 12),
-        if (activeTripIsActive && activeTripStopsRemaining != null)
-          TripProgressCard(
-            title: l10n.activeTripNotificationTitle,
-            subtitle: l10n.activeTripStopsRemaining(
-              activeTripStopsRemaining!,
-              destinationName,
-            ),
-          ),
         if (onStartActiveTrip != null || onStopActiveTrip != null)
           PrimaryActionButton(
             onPressed: activeTripIsActive
@@ -476,7 +550,7 @@ class _TripLegEtaCardState extends ConsumerState<_TripLegEtaCard> {
             Text(
               l10n.tripEtaBoardingStop(line, stop.name),
               style: theme.textTheme.titleSmall,
-              maxLines: widget.compact ? 1 : 2,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
             SizedBox(height: widget.compact ? 2 : 4),

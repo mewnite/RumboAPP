@@ -166,6 +166,10 @@ class StopArrival {
     required this.departureTime,
     this.variantId,
     this.isLive = false,
+    this.isOfficialApi = false,
+    this.servesSearchedStop = false,
+    this.busId,
+    this.externalVariantId,
     this.liveSourceId,
     this.etaMinMinutes,
     this.etaMaxMinutes,
@@ -178,6 +182,10 @@ class StopArrival {
   final DateTime departureTime;
   final String? variantId;
   final bool isLive;
+  final bool isOfficialApi;
+  final bool servesSearchedStop;
+  final int? busId;
+  final int? externalVariantId;
   final String? liveSourceId;
   final int? etaMinMinutes;
   final int? etaMaxMinutes;

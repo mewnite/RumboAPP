@@ -8,12 +8,12 @@
   "privacyMapTitle": "Mapa",
   "privacyMapBody": "Las solicitudes de estilos y teselas permiten al proveedor inferir la zona aproximada visible; Rumbo no adjunta tu coordenada GPS.",
   "privacyTransitTitle": "Transporte",
-  "privacyTransitBody": "La app consulta {source} para descargar el feed de transporte y, si está habilitado, posiciones de buses. No incluye tu ubicación.",
+  "privacyTransitBody": "La app consulta {source} para descargar el feed y, si activás los buses en vivo, actualizar posiciones y ETA al abrir una parada o un viaje. No incluye tu ubicación precisa.",
   "@privacyTransitBody": { "placeholders": { "source": { "type": "String" } } },
   "privacySearchTitle": "Búsqueda de lugares en línea",
   "privacySearchBody": "Cuando activás la búsqueda en línea, cada texto que buscás se envía al servicio de lugares. El proveedor ve la consulta y la IP de conexión; tu ubicación GPS no se envía.",
   "privacyLiveTitle": "Buses en vivo",
-  "privacyLiveBody": "Si lo activás, Rumbo consulta el proxy configurado para actualizar posiciones mientras el mapa está visible.",
+  "privacyLiveBody": "Si lo activás, Rumbo consulta el proxy configurado para actualizar posiciones mientras el mapa está visible y arribos al abrir una parada o un viaje.",
   "privacyIpNotice": "Cualquier servicio conectado recibe la dirección IP necesaria para responder. La ubicación precisa del dispositivo no se envía.",
   "privacyLocalTitle": "Datos que no salen del dispositivo",
   "privacyLocalGpsTitle": "Ubicación GPS",
@@ -59,7 +59,7 @@
   "nearbyBuses": "Próximos ómnibus",
   "mapStopsAndBuses": "Próximos ómnibus",
   "mapStopsNearby": "Paradas cercanas",
-  "mapStopRouteCount": "{count} líneas",
+  "mapStopRouteCount": "{count, plural, =1{1 línea} other{{count} líneas}}",
   "@mapStopRouteCount": {
     "placeholders": {
       "count": {
@@ -80,6 +80,12 @@
   },
   "stopDetailRoutes": "Líneas que pasan",
   "stopDetailArrivals": "Próximos ómnibus",
+  "stopArrivalGpsLegend": "El símbolo ✓ indica que la respuesta incluye ubicación GPS y la variante GTFS sirve esta parada. La llegada es estimada y puede variar.",
+  "stopArrivalGpsRouteMatched": "GPS informado · esta variante pasa por aquí",
+  "stopArrivalApiGpsMinutes": "Llega en {minutes} min · API STM + GPS (estimado)",
+  "@stopArrivalApiGpsMinutes": { "placeholders": { "minutes": { "type": "int" } } },
+  "stopArrivalApiLoading": "Consultando arribos en vivo…",
+  "stopArrivalApiUnavailable": "No se pudo consultar la API; se muestran GPS disponible y horarios.",
   "stopDetailOffline": "Sin conexión. Los horarios disponibles pueden estar desactualizados.",
   "stopDetailError": "No se pudo cargar el detalle: {message}",
   "@stopDetailError": {
@@ -298,6 +304,31 @@
   "actionSave": "Guardar",
   "actionUndo": "Deshacer",
   "settingsScreenTitle": "Ajustes",
+  "ticketsTitle": "Tickets y colaboración",
+  "ticketsSettingsDescription": "Compartí una idea o contá cómo querés aportar.",
+  "ticketsIntro": "¿Tenés una idea o podés aportar algo a Rumbo? Contanos y lo revisamos.",
+  "ticketsArea": "Área",
+  "ticketsAreaIdea": "Idea o mejora",
+  "ticketsAreaTransportData": "Datos de transporte",
+  "ticketsAreaDesign": "Diseño y accesibilidad",
+  "ticketsAreaDevelopment": "Desarrollo",
+  "ticketsAreaTesting": "Pruebas y validación",
+  "ticketsAreaOther": "Otra",
+  "ticketsMessage": "Tu propuesta",
+  "ticketsMessageHint": "¿Qué te gustaría mejorar o aportar?",
+  "ticketsMessageRequired": "Contanos brevemente tu propuesta.",
+  "ticketsContactOptional": "Tu correo para responderte (opcional)",
+  "ticketsContactHint": "nombre@ejemplo.com",
+  "ticketsContactInvalid": "Revisá el formato del correo.",
+  "ticketsEmailDisclosure": "Al tocar el botón se abrirá tu app de correo con un borrador dirigido al creador de Rumbo. Revisalo y envialo desde ahí; Rumbo no envía ni guarda el ticket por sí sola.",
+  "ticketsPrepareEmail": "Preparar ticket por correo",
+  "ticketsEmailSubject": "Rumbo · Colaboración: {area}",
+  "@ticketsEmailSubject": { "placeholders": { "area": { "type": "String" } } },
+  "ticketsEmailArea": "Área: {area}",
+  "@ticketsEmailArea": { "placeholders": { "area": { "type": "String" } } },
+  "ticketsEmailContact": "Contacto para responder: {email}",
+  "@ticketsEmailContact": { "placeholders": { "email": { "type": "String" } } },
+  "ticketsEmailUnavailable": "No encontramos una app de correo. Configurá Gmail u otra y probá de nuevo.",
   "settingsIntro": "Personalizá Rumbo a tu gusto.",
   "themePreferenceTitle": "Apariencia",
   "themePreferenceDescription": "Elegí cómo se ve la app.",
@@ -347,7 +378,7 @@
   "transitValidityLabel": "Vigencia",
   "transitCurrent": "Vigente",
   "transitExpired": "Desactualizado",
-  "transitCounts": "{stops} paradas · {routes} líneas",
+  "transitCounts": "{stops, plural, =1{1 parada} other{{stops} paradas}} · {routes, plural, =1{1 línea} other{{routes} líneas}}",
   "@transitCounts": {
     "placeholders": {
       "stops": {
@@ -558,7 +589,7 @@
       }
     }
   },
-  "tripEtaOfficialMinutes": "Llega en {minutes} min · Oficial",
+  "tripEtaOfficialMinutes": "Llega en {minutes} min · API STM (estimado)",
   "@tripEtaOfficialMinutes": {
     "placeholders": {
       "minutes": {
@@ -594,7 +625,7 @@
       }
     }
   },
-  "tripEtaNextOfficial": "Siguiente ómnibus según STM: llega en {minutes} min · Oficial",
+  "tripEtaNextOfficial": "Siguiente ómnibus según STM: llega en {minutes} min · API STM (estimado)",
   "@tripEtaNextOfficial": {
     "placeholders": {
       "minutes": {
@@ -683,6 +714,38 @@
       "stop": { "type": "String" }
     }
   },
+  "activeTripStopsRemainingOne": "Queda 1 parada hasta {stop}",
+  "@activeTripStopsRemainingOne": {
+    "placeholders": {
+      "stop": { "type": "String" }
+    }
+  },
+  "activeTripArrived": "Es hora de bajar en {stop}.",
+  "@activeTripArrived": {
+    "placeholders": {
+      "stop": { "type": "String" }
+    }
+  },
+  "activeTripNextStop": "Próxima parada: {stop}",
+  "@activeTripNextStop": {
+    "placeholders": {
+      "stop": { "type": "String" }
+    }
+  },
+  "activeTripBusDetected": "Bus {line} · coche {code}",
+  "@activeTripBusDetected": {
+    "placeholders": {
+      "line": { "type": "String" },
+      "code": { "type": "int" }
+    }
+  },
+  "activeTripConfirmBus": "Hay varios buses cercanos de la línea {line}. Confirmá cuál estás tomando.",
+  "@activeTripConfirmBus": {
+    "placeholders": {
+      "line": { "type": "String" }
+    }
+  },
+  "activeTripPhoneGpsFallback": "Ómnibus no identificado; el avance usa el GPS del teléfono cuando hay señal.",
   "activeTripAlertTitle": "Próxima parada",
   "activeTripAlertBody": "Acercate a bajar en {stop}.",
   "@activeTripAlertBody": {

@@ -3,12 +3,17 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/transit_config.dart';
 import '../../map/domain/location_repository.dart';
 import '../../map/presentation/map_location_controller.dart';
+import '../../settings/presentation/privacy_preferences.dart';
+import '../../stops_and_lines/data/montevideo_realtime_bus_source.dart';
 import '../../stops_and_lines/domain/transit_models.dart';
+import '../../stops_and_lines/domain/transit_repository.dart';
 import '../data/active_trip_notifications.dart';
 import '../data/active_trip_storage.dart';
 import '../domain/active_trip_tracker.dart';
+import '../domain/bus_ride_matcher.dart';
 
 final activeTripNotificationsProvider = Provider<ActiveTripNotifications>(
   (ref) => LocalActiveTripNotifications(),
@@ -17,6 +22,16 @@ final activeTripNotificationsProvider = Provider<ActiveTripNotifications>(
 final activeTripStorageProvider = Provider<ActiveTripStorage>(
   (ref) => SharedPreferencesActiveTripStorage(),
 );
+
+/// Fuente de posiciones GPS públicas usada para reconocer el bus que se está
+/// usando durante un viaje activo. Se consulta solo mientras hay un viaje y
+/// respeta la preferencia de "buses en vivo".
+final activeTripBusSourceProvider = Provider<RealtimeBusSource?>((ref) {
+  if (transitConfig.realtimeEndpoint.isEmpty) return null;
+  final source = MontevideoRealtimeBusSource(transitConfig.realtimeEndpoint);
+  ref.onDispose(source.close);
+  return source;
+});
 
 final activeTripControllerProvider =
     NotifierProvider<ActiveTripController, ActiveTripState>(
@@ -42,6 +57,12 @@ class ActiveTripState {
     this.isTracking = false,
     this.targetStopName,
     this.stopsRemaining,
+    this.nextStopName,
+    this.progress = 0,
+    this.busDetected = false,
+    this.busCandidates = const [],
+    this.busCode,
+    this.busLine,
     this.isAlightAlertSent = false,
     this.error,
   });
@@ -50,15 +71,35 @@ class ActiveTripState {
   final bool isTracking;
   final String? targetStopName;
   final int? stopsRemaining;
+  final String? nextStopName;
+
+  /// Avance del viaje entre 0 y 1.
+  final double progress;
+
+  /// true cuando la posición del teléfono coincide con un bus de la línea y
+  /// variante del viaje.
+  final bool busDetected;
+  final List<BusPosition> busCandidates;
+  final int? busCode;
+  final String? busLine;
   final bool isAlightAlertSent;
   final String? error;
 }
 
 class ActiveTripController extends Notifier<ActiveTripState> {
+  static const _busPollInterval = Duration(seconds: 20);
+
   StreamSubscription<DeviceLocation>? _subscription;
   ActiveTripTracker? _tracker;
   ActiveTripSnapshot? _snapshot;
   Future<void> _restoreFuture = Future<void>.value();
+  Timer? _busTimer;
+  DeviceLocation? _lastLocation;
+  BusPosition? _detectedBus;
+  Object? _selectedBusSourceId;
+  bool _busPollInFlight = false;
+  bool _busDetectionActive = false;
+  int _busMisses = 0;
   bool _disposed = false;
 
   @override
@@ -66,6 +107,7 @@ class ActiveTripController extends Notifier<ActiveTripState> {
     _restoreFuture = _restoreSavedTrip();
     ref.onDispose(() {
       _disposed = true;
+      _busTimer?.cancel();
       unawaited(_subscription?.cancel());
       // The operating system owns the foreground service while the app is
       // backgrounded. A process restart rehydrates its progress from storage.
@@ -84,6 +126,11 @@ class ActiveTripController extends Notifier<ActiveTripState> {
     required String alertTitle,
     required String alertBody,
     required String backgroundNotificationText,
+    String? boardingStopId,
+    Shape? shape,
+    String? lineLabel,
+    int? externalVariantId,
+    List<ActiveTripRide>? rides,
   }) async {
     await _restoreFuture;
     if (state.isActive) return ActiveTripStartResult.alreadyActive;
@@ -92,8 +139,22 @@ class ActiveTripController extends Notifier<ActiveTripState> {
             defaultTargetPlatform != TargetPlatform.iOS)) {
       return ActiveTripStartResult.unsupportedPlatform;
     }
-    final targetIndex = variantStops.indexWhere(
-      (stop) => stop.id == destinationStop.id,
+    final journeyRides = rides == null || rides.isEmpty
+        ? <ActiveTripRide>[
+            ActiveTripRide(
+              variantStops: List.unmodifiable(variantStops),
+              destinationStopId: destinationStop.id,
+              targetStopName: destinationStop.name,
+              boardingStopId: boardingStopId,
+              lineLabel: lineLabel,
+              externalVariantId: externalVariantId,
+              shape: shape,
+            ),
+          ]
+        : rides;
+    final currentRide = journeyRides.first;
+    final targetIndex = currentRide.variantStops.indexWhere(
+      (stop) => stop.id == currentRide.destinationStopId,
     );
     if (targetIndex <= 0) return ActiveTripStartResult.invalidRoute;
 
@@ -130,17 +191,20 @@ class ActiveTripController extends Notifier<ActiveTripState> {
     }
 
     final tracker = ActiveTripTracker(
-      stops: variantStops,
-      destinationStopId: destinationStop.id,
+      stops: currentRide.variantStops,
+      destinationStopId: currentRide.destinationStopId,
+      boardingStopId: currentRide.boardingStopId,
+      shape: currentRide.shape,
     );
     final initialProgress = tracker.update(
       initialLocation.latitude,
       initialLocation.longitude,
+      accuracyMeters: initialLocation.accuracyMeters,
     );
     final snapshot = ActiveTripSnapshot(
-      variantStops: List.unmodifiable(variantStops),
-      destinationStopId: destinationStop.id,
-      targetStopName: destinationStop.name,
+      variantStops: currentRide.variantStops,
+      destinationStopId: currentRide.destinationStopId,
+      targetStopName: currentRide.targetStopName,
       stopsRemaining: initialProgress.stopsRemaining,
       progressTitle: progressTitle,
       progressBody: progressBody,
@@ -149,6 +213,11 @@ class ActiveTripController extends Notifier<ActiveTripState> {
       alertBody: alertBody,
       backgroundNotificationText: backgroundNotificationText,
       isAlightAlertSent: initialProgress.shouldAlert,
+      boardingStopId: currentRide.boardingStopId,
+      lineLabel: currentRide.lineLabel,
+      externalVariantId: currentRide.externalVariantId,
+      shape: currentRide.shape,
+      pendingRides: List.unmodifiable(journeyRides.skip(1)),
     );
     try {
       await ref.read(activeTripStorageProvider).write(snapshot);
@@ -158,21 +227,25 @@ class ActiveTripController extends Notifier<ActiveTripState> {
 
     _snapshot = snapshot;
     _tracker = tracker;
+    _lastLocation = initialLocation;
     state = ActiveTripState(
       isActive: true,
       isTracking: true,
-      targetStopName: destinationStop.name,
+      targetStopName: currentRide.targetStopName,
       stopsRemaining: initialProgress.stopsRemaining,
+      nextStopName: initialProgress.nextStopName,
+      progress: initialProgress.progress,
       isAlightAlertSent: initialProgress.shouldAlert,
     );
     await _showProgress(snapshot, initialProgress.stopsRemaining);
     if (initialProgress.shouldAlert) {
       await notifications.showAlightAlert(
         alertTitle,
-        alertBody.replaceAll('{stop}', destinationStop.name),
+        alertBody.replaceAll('{stop}', currentRide.targetStopName),
       );
     }
     _listenForLocation(locationRepository, snapshot);
+    _startBusDetection();
     return ActiveTripStartResult.started;
   }
 
@@ -195,14 +268,22 @@ class ActiveTripController extends Notifier<ActiveTripState> {
     final restoredTracker = ActiveTripTracker(
       stops: snapshot.variantStops,
       destinationStopId: snapshot.destinationStopId,
+      boardingStopId: snapshot.boardingStopId,
+      shape: snapshot.shape,
       initialFurthestIndex: destinationIndex - snapshot.stopsRemaining,
     );
     if (snapshot.isAlightAlertSent) restoredTracker.markAlightAlertSent();
     _tracker = restoredTracker;
+    final totalStops = destinationIndex - restoredTracker.initialFurthestIndex;
+    final restoredProgress = totalStops <= 0
+        ? 1.0
+        : (1 - snapshot.stopsRemaining / totalStops).clamp(0.0, 1.0);
     state = ActiveTripState(
       isActive: true,
       targetStopName: snapshot.targetStopName,
       stopsRemaining: snapshot.stopsRemaining,
+      nextStopName: restoredTracker.nextStop?.name,
+      progress: restoredProgress,
       isAlightAlertSent: snapshot.isAlightAlertSent,
     );
 
@@ -223,6 +304,8 @@ class ActiveTripController extends Notifier<ActiveTripState> {
       isTracking: true,
       targetStopName: snapshot.targetStopName,
       stopsRemaining: snapshot.stopsRemaining,
+      nextStopName: restoredTracker.nextStop?.name,
+      progress: restoredProgress,
       isAlightAlertSent: snapshot.isAlightAlertSent,
     );
     try {
@@ -231,6 +314,7 @@ class ActiveTripController extends Notifier<ActiveTripState> {
       // The saved trip remains available even if notification access changed.
     }
     _listenForLocation(locationRepository, snapshot);
+    _startBusDetection();
   }
 
   void _listenForLocation(
@@ -250,6 +334,12 @@ class ActiveTripController extends Notifier<ActiveTripState> {
               isActive: true,
               targetStopName: state.targetStopName,
               stopsRemaining: state.stopsRemaining,
+              nextStopName: state.nextStopName,
+              progress: state.progress,
+              busDetected: state.busDetected,
+              busCandidates: state.busCandidates,
+              busCode: state.busCode,
+              busLine: state.busLine,
               isAlightAlertSent: state.isAlightAlertSent,
               error: error.toString(),
             );
@@ -257,53 +347,285 @@ class ActiveTripController extends Notifier<ActiveTripState> {
         );
   }
 
-  Future<void> _onLocation(DeviceLocation position) async {
-    final tracker = _tracker;
-    final snapshot = _snapshot;
+  Future<void> _onLocation(
+    DeviceLocation position, {
+    BusPosition? busPosition,
+    bool busPositionConfirmed = false,
+  }) async {
+    var tracker = _tracker;
+    var snapshot = _snapshot;
     if (tracker == null || snapshot == null || _disposed || !ref.mounted) {
       return;
     }
-    final progress = tracker.update(position.latitude, position.longitude);
+    _lastLocation = position;
+    var progress = tracker.update(
+      position.latitude,
+      position.longitude,
+      accuracyMeters: position.accuracyMeters,
+      busPosition: busPosition ?? _detectedBus,
+      busPositionConfirmed: busPositionConfirmed,
+    );
+    var rideChanged = false;
+
+    // Al terminar un tramo con transbordo, el seguimiento continúa en el
+    // siguiente bus sin perder el viaje activo ni la notificación.
+    if (progress.stopsRemaining == 0 && snapshot.hasNextRide) {
+      final nextSnapshot = snapshot.advanceToNextRide(stopsRemaining: 0);
+      final nextTracker = ActiveTripTracker(
+        stops: nextSnapshot.variantStops,
+        destinationStopId: nextSnapshot.destinationStopId,
+        boardingStopId: nextSnapshot.boardingStopId,
+        shape: nextSnapshot.shape,
+      );
+      final nextProgress = nextTracker.update(
+        position.latitude,
+        position.longitude,
+        accuracyMeters: position.accuracyMeters,
+      );
+      tracker = nextTracker;
+      snapshot = nextSnapshot.copyWith(
+        stopsRemaining: nextProgress.stopsRemaining,
+        isAlightAlertSent: nextProgress.shouldAlert,
+      );
+      progress = nextProgress;
+      rideChanged = true;
+    }
+
+    final busDetected = _detectedBus != null;
     final countChanged = state.stopsRemaining != progress.stopsRemaining;
     final alertChanged = progress.shouldAlert && !state.isAlightAlertSent;
-    if (!countChanged && !alertChanged) return;
+    final busChanged =
+        state.busDetected != busDetected ||
+        state.busCode != _detectedBus?.busCode ||
+        state.busLine != _detectedBus?.lineLabel ||
+        state.nextStopName != progress.nextStopName ||
+        (state.busCandidates.isNotEmpty && busDetected);
+    if (!countChanged && !alertChanged && !busChanged && !rideChanged) return;
 
-    final updatedSnapshot = snapshot.copyWith(
-      stopsRemaining: progress.stopsRemaining,
-      isAlightAlertSent: state.isAlightAlertSent || alertChanged,
-    );
+    final updatedSnapshot = rideChanged
+        ? snapshot
+        : snapshot.copyWith(
+            stopsRemaining: progress.stopsRemaining,
+            isAlightAlertSent: state.isAlightAlertSent || alertChanged,
+          );
+    _tracker = tracker;
     _snapshot = updatedSnapshot;
+    if (rideChanged) _restartBusDetection();
     try {
       await ref.read(activeTripStorageProvider).write(updatedSnapshot);
     } on Exception {
       // In-memory progress and user notifications still update if storage is
       // temporarily unavailable; the next position retries persistence.
     }
+    if (_disposed || !ref.mounted) return;
     state = ActiveTripState(
       isActive: true,
       isTracking: true,
-      targetStopName: snapshot.targetStopName,
+      targetStopName: updatedSnapshot.targetStopName,
       stopsRemaining: progress.stopsRemaining,
+      nextStopName: progress.nextStopName,
+      progress: progress.progress,
+      busDetected: busDetected,
+      busCandidates: busDetected ? const [] : state.busCandidates,
+      busCode: _detectedBus?.busCode,
+      busLine: _detectedBus?.lineLabel,
       isAlightAlertSent: updatedSnapshot.isAlightAlertSent,
     );
-    if (countChanged) {
+    if (countChanged || rideChanged) {
       await _showProgress(updatedSnapshot, progress.stopsRemaining);
     }
     if (alertChanged) {
       await ref
           .read(activeTripNotificationsProvider)
           .showAlightAlert(
-            snapshot.alertTitle,
-            snapshot.alertBody.replaceAll('{stop}', snapshot.targetStopName),
+            updatedSnapshot.alertTitle,
+            updatedSnapshot.alertBody.replaceAll(
+              '{stop}',
+              updatedSnapshot.targetStopName,
+            ),
           );
     }
+  }
+
+  void _restartBusDetection() {
+    _busTimer?.cancel();
+    _busTimer = null;
+    _busDetectionActive = false;
+    _busMisses = 0;
+    _detectedBus = null;
+    _selectedBusSourceId = null;
+    _startBusDetection();
+  }
+
+  Future<void> selectBus(BusPosition candidate) async {
+    final snapshot = _snapshot;
+    final location = _lastLocation;
+    if (snapshot == null ||
+        location == null ||
+        !_busDetectionActive ||
+        !state.busCandidates.any(
+          (item) => item.sourceId == candidate.sourceId,
+        )) {
+      return;
+    }
+    final selected = matchRideBusBySourceId(
+      positions: state.busCandidates,
+      lineLabel: snapshot.lineLabel ?? '',
+      externalVariantId: snapshot.externalVariantId,
+      sourceId: candidate.sourceId,
+      now: DateTime.now(),
+    );
+    if (selected == null) return;
+
+    _selectedBusSourceId = selected.sourceId;
+    _detectedBus = selected;
+    _busMisses = 0;
+    await _onLocation(
+      location,
+      busPosition: selected,
+      busPositionConfirmed: true,
+    );
+  }
+
+  void _startBusDetection() {
+    final snapshot = _snapshot;
+    if (snapshot == null ||
+        snapshot.lineLabel == null ||
+        snapshot.lineLabel!.trim().isEmpty ||
+        ref.read(liveBusesEnabledProvider).asData?.value == false ||
+        ref.read(activeTripBusSourceProvider) == null) {
+      return;
+    }
+    _busDetectionActive = true;
+    _busTimer?.cancel();
+    _busTimer = Timer.periodic(_busPollInterval, (_) => unawaited(_pollBus()));
+    unawaited(_pollBus());
+  }
+
+  Future<void> _pollBus() async {
+    final snapshot = _snapshot;
+    final location = _lastLocation;
+    if (!_busDetectionActive ||
+        snapshot == null ||
+        location == null ||
+        _busPollInFlight ||
+        _disposed ||
+        !ref.mounted) {
+      return;
+    }
+    if (ref.read(liveBusesEnabledProvider).asData?.value == false) {
+      _clearDetectedBus();
+      return;
+    }
+    final source = ref.read(activeTripBusSourceProvider);
+    final lineLabel = snapshot.lineLabel;
+    if (source == null || lineLabel == null || lineLabel.trim().isEmpty) {
+      return;
+    }
+    _busPollInFlight = true;
+    try {
+      final busSnapshot = await source.fetch(lines: {lineLabel});
+      if (_disposed || !ref.mounted) return;
+      final now = DateTime.now();
+      final selectedSourceId = _selectedBusSourceId;
+      if (selectedSourceId != null) {
+        final selected = matchRideBusBySourceId(
+          positions: busSnapshot.positions,
+          lineLabel: lineLabel,
+          externalVariantId: snapshot.externalVariantId,
+          sourceId: selectedSourceId,
+          now: now,
+        );
+        if (selected == null) {
+          _busMisses++;
+          if (_busMisses >= 2) _clearDetectedBus();
+          return;
+        }
+        _busMisses = 0;
+        _detectedBus = selected;
+        await _onLocation(
+          location,
+          busPosition: selected,
+          busPositionConfirmed: true,
+        );
+        return;
+      }
+
+      final candidates = matchRideBusCandidates(
+        positions: busSnapshot.positions,
+        lineLabel: lineLabel,
+        externalVariantId: snapshot.externalVariantId,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        accuracyMeters: location.accuracyMeters,
+        now: now,
+      );
+      if (candidates.isEmpty) {
+        _busMisses++;
+        if (_busMisses >= 2) _clearDetectedBus();
+        return;
+      }
+      _busMisses = 0;
+      if (candidates.length > 1) {
+        state = ActiveTripState(
+          isActive: state.isActive,
+          isTracking: state.isTracking,
+          targetStopName: state.targetStopName,
+          stopsRemaining: state.stopsRemaining,
+          nextStopName: state.nextStopName,
+          progress: state.progress,
+          busCandidates: List.unmodifiable(
+            candidates.map((match) => match.position),
+          ),
+          isAlightAlertSent: state.isAlightAlertSent,
+          error: state.error,
+        );
+        return;
+      }
+      final selected = candidates.single.position;
+      _selectedBusSourceId = selected.sourceId;
+      _detectedBus = selected;
+      await _onLocation(
+        location,
+        busPosition: selected,
+        busPositionConfirmed: true,
+      );
+    } on Exception catch (error) {
+      if (kDebugMode) debugPrint('[active_trip] bus detection failed: $error');
+    } finally {
+      _busPollInFlight = false;
+    }
+  }
+
+  void _clearDetectedBus() {
+    if (_detectedBus == null &&
+        _selectedBusSourceId == null &&
+        state.busCandidates.isEmpty) {
+      return;
+    }
+    _detectedBus = null;
+    _selectedBusSourceId = null;
+    if (!ref.mounted || _disposed) return;
+    state = ActiveTripState(
+      isActive: state.isActive,
+      isTracking: state.isTracking,
+      targetStopName: state.targetStopName,
+      stopsRemaining: state.stopsRemaining,
+      nextStopName: state.nextStopName,
+      progress: state.progress,
+      busCandidates: const [],
+      isAlightAlertSent: state.isAlightAlertSent,
+      error: state.error,
+    );
   }
 
   Future<void> _showProgress(
     ActiveTripSnapshot snapshot,
     int stopsRemaining,
   ) async {
-    final template = stopsRemaining == 1
+    final template = stopsRemaining <= 0
+        ? snapshot.alertBody
+        : stopsRemaining == 1
         ? snapshot.progressBodySingular
         : snapshot.progressBody;
     await ref
@@ -317,6 +639,12 @@ class ActiveTripController extends Notifier<ActiveTripState> {
   }
 
   Future<void> stop() async {
+    _busDetectionActive = false;
+    _busTimer?.cancel();
+    _busTimer = null;
+    _detectedBus = null;
+    _selectedBusSourceId = null;
+    _lastLocation = null;
     await _subscription?.cancel();
     _subscription = null;
     _tracker = null;

@@ -52,9 +52,16 @@ class TransitArrivalsSource implements ArrivalsSource {
       final matchingVariantIds = <int>{};
       for (final route in routes) {
         final variants = await repository.variantsForRoute(route.id);
-        matchingVariantIds.addAll(
-          variants.map((variant) => variant.externalVariantId).whereType<int>(),
-        );
+        for (final variant in variants) {
+          final externalVariantId =
+              variant.externalVariantId ?? int.tryParse(variant.shapeId ?? '');
+          if (externalVariantId == null) continue;
+          final variantStops = await repository.stopsForVariant(variant.id);
+          if (!variantStops.any((variantStop) => variantStop.id == stopId)) {
+            continue;
+          }
+          matchingVariantIds.add(externalVariantId);
+        }
       }
       final snapshot = RealtimeSnapshot(
         positions: positions
@@ -108,6 +115,9 @@ class TransitArrivalsSource implements ArrivalsSource {
           departureTime: now.add(Duration(minutes: minutes)),
           variantId: variant.id,
           isLive: true,
+          servesSearchedStop: true,
+          busId: position.busCode,
+          externalVariantId: position.variantId,
           liveSourceId: position.sourceId.toString(),
           etaMinMinutes: range?.$1,
           etaMaxMinutes: range?.$2,

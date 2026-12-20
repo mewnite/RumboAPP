@@ -4,7 +4,7 @@ Este documento describe la integración que Rumbo usa y documenta en el reposito
 
 ## 1. Alcance
 
-La [documentación oficial de Transporte Público](https://api.montevideo.gub.uy/apidocs/publictransport) indica que la API ofrece posiciones de buses y cálculo de tiempo estimado de arribo (ETA). El acceso requiere una cuenta gratuita y la Intendencia asigna un número razonable de consultas por segundo; no publica aquí un valor numérico fijo. Este repo no guarda credenciales ni asume autorización de producción.
+La [documentación oficial de Transporte Público](https://api.montevideo.gub.uy/apidocs/publictransport) indica que la API ofrece posiciones de buses y cálculo de tiempo estimado de arribo (ETA). El acceso requiere registrarse con una cuenta gratuita y está limitado a 10 llamadas por minuto. La Intendencia recomienda consumirla desde el backend de cada app, que debe resguardar el identificador y los tokens y atender la demanda de sus usuarios. Rumbo mantiene OAuth en el proxy y limita globalmente las consultas upstream a una cada 10 segundos por instancia (máximo 6 por minuto).
 
 La app separa claramente tres tipos de datos:
 
@@ -91,13 +91,13 @@ Contrato **observado en esas respuestas**, no garantía formal de la API:
 |---|---|
 | `busId`, `lineVariantId`, `line` | Enteros/texto; coinciden con la identidad del bus y variante de `/api/buses` (`584`, `4309`, `163`). Se usan para aceptar solo la línea y variante del primer tramo. |
 | `eta` | Número `1575`. El esquema publicado no fija la unidad; la unidad y su conversión para mostrarla siguen sin verificar. |
-| `location` | GeoJSON `Point`; `coordinates` está en orden `[longitud, latitud]`. La ubicación de la respuesta difiere 328,5 m de la captura de flota, hecha unos cinco minutos antes; confirma la identidad/área, no una comparación simultánea. |
+| `location` | GeoJSON `Point`; `coordinates` está en orden `[longitud, latitud]`. La ubicación de la respuesta difiere 328,5 m de la captura de flota, hecha unos cinco minutos antes; confirma identidad y presencia de coordenadas, no una comparación simultánea ni su frescura. |
 | `distance` | Número `8714`. No se interpreta como distancia restante: proyectar la ubicación sobre el shape GTFS `4309` da 8.725,5 m desde el inicio del shape; el recorrido restante hasta la parada es aproximadamente 6.161 m. |
 | `position` | Número `26`; su significado no quedó confirmado y la app no lo usa. |
 
-La unidad de `eta` **no está verificada**: no se ha contrastado contra la hora real en que el bus llegó a la parada ni contra un contrato oficial versionado. Por eso el parser es estricto; una respuesta vacía, inválida, fallida o con timeout baja a ETA GPS y luego a horario programado. La interfaz reserva "Oficial" para una fila válida que coincide con la variante; las líneas posteriores del recorrido siempre usan horario programado.
+La unidad de `eta` **no está verificada**: no se ha contrastado contra la hora real en que el bus llegó a la parada ni contra un contrato oficial versionado. Por eso el parser es estricto y la interfaz lo presenta como estimación de la API. En el detalle de parada, un ETA recibido solo reemplaza el horario si la respuesta incluye ubicación, la línea y variante coinciden y el GTFS confirma que esa variante pasa por la parada consultada. El símbolo ✓ expresa esa coincidencia y la presencia de coordenadas; no garantiza que el bus llegue. Si falta alguno de esos datos, se conserva el estimado con GPS local o el horario GTFS. Las líneas posteriores del recorrido siempre usan horario programado.
 
-**Etiqueta del recuadro "Llega en X min"** (tarjeta del recorrido, app): hasta verificar el contrato, un valor recibido muestra **"Oficial"** sin afirmar que haya sido medido. La estimación por posiciones de flota en vivo muestra **"Estimado con GPS"**; el fallback sin datos de flota muestra **"Horario programado"**. La verificación: `tool/verify_official_eta.py --stop {busstopId} --line {line}` registra el ETA oficial junto con la posición del bus y la hora en `official_eta_log.jsonl` — contrastar más tarde con la llegada real para fijar la unidad.
+**Etiquetas de ETA**: la consulta de arribos se muestra como **"API STM (estimado)"**; una proyección local desde posiciones se muestra como **"Estimado con GPS"**; sin datos de ubicación se muestra **"Horario programado"**. La verificación: `tool/verify_official_eta.py --stop {busstopId} --line {line}` registra el ETA recibido junto con la posición del bus y la hora en `official_eta_log.jsonl` — contrastar más tarde con la llegada real para fijar la unidad.
 
 El catálogo capturado contiene 2.148 `linevariants`. El cruce del GTFS empaquetado enlazó 1.086/1.086 variantes mediante `shape_id` numérico + línea normalizada (sin distinguir mayúsculas/minúsculas); 962 también coinciden en destino normalizado. El destino no se usa como llave primaria; el fallback por línea+destino solo acepta un candidato único. El generador de la seed y el refresco del feed guardan `external_variant_id`. Mientras tanto, el matcher puede usar el `shape_id` numérico validado contra línea para seeds antiguas sin ese campo.
 
@@ -159,7 +159,7 @@ El proyecto exige un comportamiento responsable con la fuente:
 - no consultas recurrentes sin límite,
 - desacopleo de credenciales del cliente móvil.
 
-Para la flota en vivo, el mapa consulta cada 10 segundos como máximo y el proxy limita globalmente las peticiones upstream al mismo intervalo. La tarjeta del primer tramo consulta solo su parada y línea cada 30 segundos, pide hasta cinco arribos para poder sugerir el siguiente ómnibus, y cancela el timer y el cliente HTTP al desmontarse. La caché corta del proxy es de 15 segundos. El mapa continúa mostrando la flota general antes de elegir un plan; tras obtener planes, filtra `/api/buses` por las líneas relevantes. Estos intervalos son política del proyecto, no un límite oficial publicado por la Intendencia.
+Para la flota en vivo, el mapa consulta cada 10 segundos como máximo y el proxy limita globalmente las peticiones upstream a una cada 10 segundos. La tarjeta del primer tramo y el detalle de una parada consultan ETA cada 30 segundos, piden hasta cinco arribos y cancelan el timer y cliente HTTP al desmontarse. Mientras se abre el detalle de una parada, el mapa pausa su consulta de flota; la solicitud inicial de ETA espera el intervalo global mínimo desde la última actualización. La caché corta del proxy es de 15 segundos. Estos valores son política del proyecto; la API oficial publica un límite de 10 llamadas por minuto.
 
 ## 6. Privacidad y límites de datos
 

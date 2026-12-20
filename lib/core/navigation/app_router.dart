@@ -6,6 +6,7 @@ import '../../features/favorites/presentation/favorites_screen.dart';
 import '../../features/map/presentation/map_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/settings/presentation/privacy_screen.dart';
+import '../../features/tickets/presentation/tickets_screen.dart';
 import '../theme/theme_sample_screen.dart';
 import 'app_shell.dart';
 
@@ -51,6 +52,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'privacy',
                     builder: (context, state) => const PrivacyScreen(),
+                  ),
+                  GoRoute(
+                    path: 'tickets',
+                    builder: (context, state) => const TicketsScreen(),
                   ),
                 ],
               ),

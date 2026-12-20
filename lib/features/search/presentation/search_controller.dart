@@ -218,7 +218,8 @@ class DestinationSearchController extends Notifier<SearchState> {
     state = state.copyWith(
       query: trimmed,
       status: SearchStatus.loading,
-      results: const [],
+      results: state.query == trimmed ? state.results : const [],
+      clearErrorMessage: true,
     );
     final abort = Completer<void>();
     _remoteAbort = abort;
@@ -258,7 +259,7 @@ class DestinationSearchController extends Notifier<SearchState> {
           query: query,
           status: localResults.isNotEmpty
               ? SearchStatus.success
-              : SearchStatus.loading,
+              : SearchStatus.empty,
           results: localResults,
           isLocalOnly: isLocalOnly,
           clearErrorMessage: true,

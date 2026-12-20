@@ -47,6 +47,26 @@ void main() {
     },
   );
 
+  test('parses the live API bus identity and source timestamp', () async {
+    final source = MontevideoRealtimeBusSource(
+      'http://127.0.0.1:8765/api',
+      client: MockClient((_) async => http.Response(_liveApiGeoJson, 200)),
+      clock: () => DateTime.utc(2026, 12, 15, 22),
+    );
+    addTearDown(source.close);
+
+    final snapshot = await source.fetch(lines: {'163'});
+    final position = snapshot.positions.single;
+
+    expect(position.sourceId, 'bus:10:42');
+    expect(position.companyCode, 10);
+    expect(position.busCode, 42);
+    expect(position.variantId, 4309);
+    expect(position.lineLabel, '163');
+    expect(position.receivedAt, DateTime.utc(2026, 12, 15, 21, 15, 23));
+    expect(position.rawExtras['frecuency'], '20:53');
+  });
+
   test('reports non-success API responses', () async {
     final source = MontevideoRealtimeBusSource(
       'http://127.0.0.1:8765/api',
@@ -57,6 +77,31 @@ void main() {
     await expectLater(source.fetch(), throwsA(isA<Exception>()));
   });
 }
+
+// Synthetic identifiers and coordinates using the live API response shape.
+const _liveApiGeoJson = '''
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-56.2, -34.9]},
+      "properties": {
+        "id": "bus:10:42",
+        "busId": "bus:10:42",
+        "companyId": 10,
+        "lineVariantId": 4309,
+        "line": "163",
+        "destination": "Pocitos",
+        "destinationId": 29,
+        "speed": 0,
+        "timestamp": "2026-12-15T18:15:23-03:00",
+        "frecuency": "20:53"
+      }
+    }
+  ]
+}
+''';
 
 const _geoJson = '''
 {

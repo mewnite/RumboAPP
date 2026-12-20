@@ -36,7 +36,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String privacyTransitBody(String source) {
-    return 'La app consulta $source para descargar el feed de transporte y, si está habilitado, posiciones de buses. No incluye tu ubicación.';
+    return 'La app consulta $source para descargar el feed y, si activás los buses en vivo, actualizar posiciones y ETA al abrir una parada o un viaje. No incluye tu ubicación precisa.';
   }
 
   @override
@@ -51,7 +51,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get privacyLiveBody =>
-      'Si lo activás, Rumbo consulta el proxy configurado para actualizar posiciones mientras el mapa está visible.';
+      'Si lo activás, Rumbo consulta el proxy configurado para actualizar posiciones mientras el mapa está visible y arribos al abrir una parada o un viaje.';
 
   @override
   String get privacyIpNotice =>
@@ -203,7 +203,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String mapStopRouteCount(int count) {
-    return '$count líneas';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count líneas',
+      one: '1 línea',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -225,6 +231,26 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get stopDetailArrivals => 'Próximos ómnibus';
+
+  @override
+  String get stopArrivalGpsLegend =>
+      'El símbolo ✓ indica que la respuesta incluye ubicación GPS y la variante GTFS sirve esta parada. La llegada es estimada y puede variar.';
+
+  @override
+  String get stopArrivalGpsRouteMatched =>
+      'GPS informado · esta variante pasa por aquí';
+
+  @override
+  String stopArrivalApiGpsMinutes(int minutes) {
+    return 'Llega en $minutes min · API STM + GPS (estimado)';
+  }
+
+  @override
+  String get stopArrivalApiLoading => 'Consultando arribos en vivo…';
+
+  @override
+  String get stopArrivalApiUnavailable =>
+      'No se pudo consultar la API; se muestran GPS disponible y horarios.';
 
   @override
   String get stopDetailOffline =>
@@ -556,6 +582,82 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsScreenTitle => 'Ajustes';
 
   @override
+  String get ticketsTitle => 'Tickets y colaboración';
+
+  @override
+  String get ticketsSettingsDescription =>
+      'Compartí una idea o contá cómo querés aportar.';
+
+  @override
+  String get ticketsIntro =>
+      '¿Tenés una idea o podés aportar algo a Rumbo? Contanos y lo revisamos.';
+
+  @override
+  String get ticketsArea => 'Área';
+
+  @override
+  String get ticketsAreaIdea => 'Idea o mejora';
+
+  @override
+  String get ticketsAreaTransportData => 'Datos de transporte';
+
+  @override
+  String get ticketsAreaDesign => 'Diseño y accesibilidad';
+
+  @override
+  String get ticketsAreaDevelopment => 'Desarrollo';
+
+  @override
+  String get ticketsAreaTesting => 'Pruebas y validación';
+
+  @override
+  String get ticketsAreaOther => 'Otra';
+
+  @override
+  String get ticketsMessage => 'Tu propuesta';
+
+  @override
+  String get ticketsMessageHint => '¿Qué te gustaría mejorar o aportar?';
+
+  @override
+  String get ticketsMessageRequired => 'Contanos brevemente tu propuesta.';
+
+  @override
+  String get ticketsContactOptional => 'Tu correo para responderte (opcional)';
+
+  @override
+  String get ticketsContactHint => 'nombre@ejemplo.com';
+
+  @override
+  String get ticketsContactInvalid => 'Revisá el formato del correo.';
+
+  @override
+  String get ticketsEmailDisclosure =>
+      'Al tocar el botón se abrirá tu app de correo con un borrador dirigido al creador de Rumbo. Revisalo y envialo desde ahí; Rumbo no envía ni guarda el ticket por sí sola.';
+
+  @override
+  String get ticketsPrepareEmail => 'Preparar ticket por correo';
+
+  @override
+  String ticketsEmailSubject(String area) {
+    return 'Rumbo · Colaboración: $area';
+  }
+
+  @override
+  String ticketsEmailArea(String area) {
+    return 'Área: $area';
+  }
+
+  @override
+  String ticketsEmailContact(String email) {
+    return 'Contacto para responder: $email';
+  }
+
+  @override
+  String get ticketsEmailUnavailable =>
+      'No encontramos una app de correo. Configurá Gmail u otra y probá de nuevo.';
+
+  @override
   String get settingsIntro => 'Personalizá Rumbo a tu gusto.';
 
   @override
@@ -707,7 +809,19 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String transitCounts(int stops, int routes) {
-    return '$stops paradas · $routes líneas';
+    String _temp0 = intl.Intl.pluralLogic(
+      stops,
+      locale: localeName,
+      other: '$stops paradas',
+      one: '1 parada',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      routes,
+      locale: localeName,
+      other: '$routes líneas',
+      one: '1 línea',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -977,7 +1091,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String tripEtaOfficialMinutes(int minutes) {
-    return 'Llega en $minutes min · Oficial';
+    return 'Llega en $minutes min · API STM (estimado)';
   }
 
   @override
@@ -1001,7 +1115,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String tripEtaNextOfficial(int minutes) {
-    return 'Siguiente ómnibus según STM: llega en $minutes min · Oficial';
+    return 'Siguiente ómnibus según STM: llega en $minutes min · API STM (estimado)';
   }
 
   @override
@@ -1133,6 +1247,35 @@ class AppLocalizationsEs extends AppLocalizations {
   String activeTripStopsRemaining(int stops, String stop) {
     return 'Quedan $stops paradas hasta $stop';
   }
+
+  @override
+  String activeTripStopsRemainingOne(String stop) {
+    return 'Queda 1 parada hasta $stop';
+  }
+
+  @override
+  String activeTripArrived(String stop) {
+    return 'Es hora de bajar en $stop.';
+  }
+
+  @override
+  String activeTripNextStop(String stop) {
+    return 'Próxima parada: $stop';
+  }
+
+  @override
+  String activeTripBusDetected(String line, int code) {
+    return 'Bus $line · coche $code';
+  }
+
+  @override
+  String activeTripConfirmBus(String line) {
+    return 'Hay varios buses cercanos de la línea $line. Confirmá cuál estás tomando.';
+  }
+
+  @override
+  String get activeTripPhoneGpsFallback =>
+      'Ómnibus no identificado; el avance usa el GPS del teléfono cuando hay señal.';
 
   @override
   String get activeTripAlertTitle => 'Próxima parada';
@@ -1379,7 +1522,7 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
 
   @override
   String privacyTransitBody(String source) {
-    return 'La app consulta $source para descargar el feed de transporte y, si está habilitado, posiciones de buses. No incluye tu ubicación.';
+    return 'La app consulta $source para descargar el feed y, si activás los buses en vivo, actualizar posiciones y ETA al abrir una parada o un viaje. No incluye tu ubicación precisa.';
   }
 
   @override
@@ -1394,7 +1537,7 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
 
   @override
   String get privacyLiveBody =>
-      'Si lo activás, Rumbo consulta el proxy configurado para actualizar posiciones mientras el mapa está visible.';
+      'Si lo activás, Rumbo consulta el proxy configurado para actualizar posiciones mientras el mapa está visible y arribos al abrir una parada o un viaje.';
 
   @override
   String get privacyIpNotice =>
@@ -1546,7 +1689,13 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
 
   @override
   String mapStopRouteCount(int count) {
-    return '$count líneas';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count líneas',
+      one: '1 línea',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1568,6 +1717,26 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
 
   @override
   String get stopDetailArrivals => 'Próximos ómnibus';
+
+  @override
+  String get stopArrivalGpsLegend =>
+      'El símbolo ✓ indica que la respuesta incluye ubicación GPS y la variante GTFS sirve esta parada. La llegada es estimada y puede variar.';
+
+  @override
+  String get stopArrivalGpsRouteMatched =>
+      'GPS informado · esta variante pasa por aquí';
+
+  @override
+  String stopArrivalApiGpsMinutes(int minutes) {
+    return 'Llega en $minutes min · API STM + GPS (estimado)';
+  }
+
+  @override
+  String get stopArrivalApiLoading => 'Consultando arribos en vivo…';
+
+  @override
+  String get stopArrivalApiUnavailable =>
+      'No se pudo consultar la API; se muestran GPS disponible y horarios.';
 
   @override
   String get stopDetailOffline =>
@@ -1899,6 +2068,82 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
   String get settingsScreenTitle => 'Ajustes';
 
   @override
+  String get ticketsTitle => 'Tickets y colaboración';
+
+  @override
+  String get ticketsSettingsDescription =>
+      'Compartí una idea o contá cómo querés aportar.';
+
+  @override
+  String get ticketsIntro =>
+      '¿Tenés una idea o podés aportar algo a Rumbo? Contanos y lo revisamos.';
+
+  @override
+  String get ticketsArea => 'Área';
+
+  @override
+  String get ticketsAreaIdea => 'Idea o mejora';
+
+  @override
+  String get ticketsAreaTransportData => 'Datos de transporte';
+
+  @override
+  String get ticketsAreaDesign => 'Diseño y accesibilidad';
+
+  @override
+  String get ticketsAreaDevelopment => 'Desarrollo';
+
+  @override
+  String get ticketsAreaTesting => 'Pruebas y validación';
+
+  @override
+  String get ticketsAreaOther => 'Otra';
+
+  @override
+  String get ticketsMessage => 'Tu propuesta';
+
+  @override
+  String get ticketsMessageHint => '¿Qué te gustaría mejorar o aportar?';
+
+  @override
+  String get ticketsMessageRequired => 'Contanos brevemente tu propuesta.';
+
+  @override
+  String get ticketsContactOptional => 'Tu correo para responderte (opcional)';
+
+  @override
+  String get ticketsContactHint => 'nombre@ejemplo.com';
+
+  @override
+  String get ticketsContactInvalid => 'Revisá el formato del correo.';
+
+  @override
+  String get ticketsEmailDisclosure =>
+      'Al tocar el botón se abrirá tu app de correo con un borrador dirigido al creador de Rumbo. Revisalo y envialo desde ahí; Rumbo no envía ni guarda el ticket por sí sola.';
+
+  @override
+  String get ticketsPrepareEmail => 'Preparar ticket por correo';
+
+  @override
+  String ticketsEmailSubject(String area) {
+    return 'Rumbo · Colaboración: $area';
+  }
+
+  @override
+  String ticketsEmailArea(String area) {
+    return 'Área: $area';
+  }
+
+  @override
+  String ticketsEmailContact(String email) {
+    return 'Contacto para responder: $email';
+  }
+
+  @override
+  String get ticketsEmailUnavailable =>
+      'No encontramos una app de correo. Configurá Gmail u otra y probá de nuevo.';
+
+  @override
   String get settingsIntro => 'Personalizá Rumbo a tu gusto.';
 
   @override
@@ -2050,7 +2295,19 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
 
   @override
   String transitCounts(int stops, int routes) {
-    return '$stops paradas · $routes líneas';
+    String _temp0 = intl.Intl.pluralLogic(
+      stops,
+      locale: localeName,
+      other: '$stops paradas',
+      one: '1 parada',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      routes,
+      locale: localeName,
+      other: '$routes líneas',
+      one: '1 línea',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -2320,7 +2577,7 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
 
   @override
   String tripEtaOfficialMinutes(int minutes) {
-    return 'Llega en $minutes min · Oficial';
+    return 'Llega en $minutes min · API STM (estimado)';
   }
 
   @override
@@ -2344,7 +2601,7 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
 
   @override
   String tripEtaNextOfficial(int minutes) {
-    return 'Siguiente ómnibus según STM: llega en $minutes min · Oficial';
+    return 'Siguiente ómnibus según STM: llega en $minutes min · API STM (estimado)';
   }
 
   @override
@@ -2476,6 +2733,35 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
   String activeTripStopsRemaining(int stops, String stop) {
     return 'Quedan $stops paradas hasta $stop';
   }
+
+  @override
+  String activeTripStopsRemainingOne(String stop) {
+    return 'Queda 1 parada hasta $stop';
+  }
+
+  @override
+  String activeTripArrived(String stop) {
+    return 'Es hora de bajar en $stop.';
+  }
+
+  @override
+  String activeTripNextStop(String stop) {
+    return 'Próxima parada: $stop';
+  }
+
+  @override
+  String activeTripBusDetected(String line, int code) {
+    return 'Bus $line · coche $code';
+  }
+
+  @override
+  String activeTripConfirmBus(String line) {
+    return 'Hay varios buses cercanos de la línea $line. Confirmá cuál estás tomando.';
+  }
+
+  @override
+  String get activeTripPhoneGpsFallback =>
+      'Ómnibus no identificado; el avance usa el GPS del teléfono cuando hay señal.';
 
   @override
   String get activeTripAlertTitle => 'Próxima parada';

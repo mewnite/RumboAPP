@@ -894,6 +894,40 @@ void main() {
     expect(snapshot.positions.single.lineLabel, '105');
   });
 
+  test('STM GeoJSON parser accepts the proxied "company:bus" identity', () {
+    final snapshot = parseStmOnlineGeoJson(
+      jsonEncode({
+        'type': 'FeatureCollection',
+        'features': [
+          {
+            'type': 'Feature',
+            'geometry': {
+              'type': 'Point',
+              'coordinates': [-56.100475, -34.878895],
+            },
+            'properties': {
+              'id': '10:53',
+              'codigoEmpresa': 0,
+              'codigoBus': '10:53',
+              'variante': 8496,
+              'linea': '427',
+              'velocidad': 22,
+              'destinoDesc': 'UAM',
+            },
+          },
+        ],
+      }),
+      DateTime(2026, 12, 11),
+    );
+
+    expect(snapshot.discardedCount, 0);
+    expect(snapshot.positions.single.sourceId, '10:53');
+    expect(snapshot.positions.single.companyCode, 10);
+    expect(snapshot.positions.single.busCode, 53);
+    expect(snapshot.positions.single.variantId, 8496);
+    expect(snapshot.positions.single.lineLabel, '427');
+  });
+
   test(
     'RealtimeMatcher joins known variants and preserves unknown variants',
     () async {

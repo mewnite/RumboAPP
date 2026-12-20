@@ -465,16 +465,19 @@ class SqfliteTransitRepository implements TransitRepository {
         .map((row) => row['variant_id'] as String)
         .toSet();
 
-    final stopTimeRows = <Map<String, Object?>>[];
-    for (final chunk in _chunks(tripIds)) {
+    final patternIds = tripRows
+        .map((row) => row['pattern_id'])
+        .whereType<int>()
+        .toSet();
+    final patternStopRows = <Map<String, Object?>>[];
+    for (final chunk in _intChunks(patternIds)) {
       final placeholders = List.filled(chunk.length, '?').join(',');
-      stopTimeRows.addAll(
+      patternStopRows.addAll(
         await db.rawQuery(
-          'SELECT t.id AS trip_id, ps.stop_id, t.start_secs, '
-          'ps.arrival_offset_secs, ps.departure_offset_secs, ps.ordinal AS sequence '
-          'FROM pattern_stops ps '
-          'JOIN trips t ON t.pattern_id = ps.pattern_id '
-          'WHERE t.id IN ($placeholders)',
+          'SELECT pattern_id, stop_id, arrival_offset_secs, '
+          'departure_offset_secs, ordinal AS sequence '
+          'FROM pattern_stops '
+          'WHERE pattern_id IN ($placeholders)',
           chunk.toList(),
         ),
       );
@@ -491,7 +494,7 @@ class SqfliteTransitRepository implements TransitRepository {
       'service_id',
       serviceIds,
     );
-    final includedStopIds = stopTimeRows
+    final includedStopIds = patternStopRows
         .map((row) => row['stop_id'] as String)
         .toSet();
     final stops = await _queryByIds(db, 'stops', 'id', includedStopIds);
@@ -500,7 +503,7 @@ class SqfliteTransitRepository implements TransitRepository {
 
     final mappingRows = (
       tripRows: tripRows,
-      stopTimeRows: stopTimeRows,
+      patternStopRows: patternStopRows,
       calendarRows: calendarRows,
       exceptionRows: exceptionRows,
       stops: stops,
@@ -541,7 +544,7 @@ class SqfliteTransitRepository implements TransitRepository {
 TransitScheduleData _mapTransitScheduleRows(
   ({
     List<Map<String, Object?>> tripRows,
-    List<Map<String, Object?>> stopTimeRows,
+    List<Map<String, Object?>> patternStopRows,
     List<Map<String, Object?>> calendarRows,
     List<Map<String, Object?>> exceptionRows,
     List<Map<String, Object?>> stops,
@@ -563,20 +566,47 @@ TransitScheduleData _mapTransitScheduleRows(
         ),
       )
       .toList(growable: false);
-  final stopTimes = rows.stopTimeRows
-      .map(
-        (row) => StopTime(
-          tripId: row['trip_id'] as String,
-          stopId: row['stop_id'] as String,
-          arrivalSeconds:
-              (row['start_secs'] as int) + (row['arrival_offset_secs'] as int),
-          departureSeconds:
-              (row['start_secs'] as int) +
-              (row['departure_offset_secs'] as int),
-          sequence: row['sequence'] as int,
+  final patternStopsById =
+      <
+        int,
+        List<
+          ({
+            String stopId,
+            int arrivalOffsetSecs,
+            int departureOffsetSecs,
+            int sequence,
+          })
+        >
+      >{};
+  for (final row in rows.patternStopRows) {
+    final patternId = row['pattern_id'] as int;
+    patternStopsById.putIfAbsent(patternId, () => []).add((
+      stopId: row['stop_id'] as String,
+      arrivalOffsetSecs: row['arrival_offset_secs'] as int,
+      departureOffsetSecs: row['departure_offset_secs'] as int,
+      sequence: row['sequence'] as int,
+    ));
+  }
+  final stopTimes = <StopTime>[];
+  for (final row in rows.tripRows) {
+    final patternId = row['pattern_id'] as int?;
+    final startSecs = row['start_secs'] as int?;
+    if (patternId == null || startSecs == null) continue;
+    final template = patternStopsById[patternId];
+    if (template == null) continue;
+    final tripId = row['id'] as String;
+    for (final stop in template) {
+      stopTimes.add(
+        StopTime(
+          tripId: tripId,
+          stopId: stop.stopId,
+          arrivalSeconds: startSecs + stop.arrivalOffsetSecs,
+          departureSeconds: startSecs + stop.departureOffsetSecs,
+          sequence: stop.sequence,
         ),
-      )
-      .toList(growable: false);
+      );
+    }
+  }
   final exceptionsByService = <String, List<Map<String, Object?>>>{};
   for (final row in rows.exceptionRows) {
     exceptionsByService
@@ -649,6 +679,18 @@ Iterable<List<String>> _chunks(
     if (chunk.length == size) {
       yield chunk;
       chunk = <String>[];
+    }
+  }
+  if (chunk.isNotEmpty) yield chunk;
+}
+
+Iterable<List<int>> _intChunks(Iterable<int> values, [int size = 400]) sync* {
+  var chunk = <int>[];
+  for (final value in values) {
+    chunk.add(value);
+    if (chunk.length == size) {
+      yield chunk;
+      chunk = <int>[];
     }
   }
   if (chunk.isNotEmpty) yield chunk;

@@ -129,6 +129,41 @@ class TestSearchService implements PlaceSearchService {
 }
 
 void main() {
+  testWidgets('muestra estado vacío en vez de dejar el indicador cargando', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final searchService = TestSearchService(emptyResults: true);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          searchServiceProvider.overrideWithValue(searchService),
+          networkAvailableProvider.overrideWith(
+            (ref) => Stream<bool>.value(true),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('es', 'UY'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: SearchDestinationSheet(onDestinationSelected: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'calle inexistente');
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sin resultados'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
   testWidgets(
     'SearchDestinationSheet muestra recientes, permite buscar y seleccionar destino',
     (tester) async {

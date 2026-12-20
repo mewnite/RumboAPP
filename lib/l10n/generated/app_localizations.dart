@@ -148,7 +148,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyTransitBody.
   ///
   /// In es_UY, this message translates to:
-  /// **'La app consulta {source} para descargar el feed de transporte y, si está habilitado, posiciones de buses. No incluye tu ubicación.'**
+  /// **'La app consulta {source} para descargar el feed y, si activás los buses en vivo, actualizar posiciones y ETA al abrir una parada o un viaje. No incluye tu ubicación precisa.'**
   String privacyTransitBody(String source);
 
   /// No description provided for @privacySearchTitle.
@@ -172,7 +172,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyLiveBody.
   ///
   /// In es_UY, this message translates to:
-  /// **'Si lo activás, Rumbo consulta el proxy configurado para actualizar posiciones mientras el mapa está visible.'**
+  /// **'Si lo activás, Rumbo consulta el proxy configurado para actualizar posiciones mientras el mapa está visible y arribos al abrir una parada o un viaje.'**
   String get privacyLiveBody;
 
   /// No description provided for @privacyIpNotice.
@@ -448,7 +448,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapStopRouteCount.
   ///
   /// In es_UY, this message translates to:
-  /// **'{count} líneas'**
+  /// **'{count, plural, =1{1 línea} other{{count} líneas}}'**
   String mapStopRouteCount(int count);
 
   /// No description provided for @mapStopNoRoutes.
@@ -486,6 +486,36 @@ abstract class AppLocalizations {
   /// In es_UY, this message translates to:
   /// **'Próximos ómnibus'**
   String get stopDetailArrivals;
+
+  /// No description provided for @stopArrivalGpsLegend.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'El símbolo ✓ indica que la respuesta incluye ubicación GPS y la variante GTFS sirve esta parada. La llegada es estimada y puede variar.'**
+  String get stopArrivalGpsLegend;
+
+  /// No description provided for @stopArrivalGpsRouteMatched.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'GPS informado · esta variante pasa por aquí'**
+  String get stopArrivalGpsRouteMatched;
+
+  /// No description provided for @stopArrivalApiGpsMinutes.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Llega en {minutes} min · API STM + GPS (estimado)'**
+  String stopArrivalApiGpsMinutes(int minutes);
+
+  /// No description provided for @stopArrivalApiLoading.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Consultando arribos en vivo…'**
+  String get stopArrivalApiLoading;
+
+  /// No description provided for @stopArrivalApiUnavailable.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'No se pudo consultar la API; se muestran GPS disponible y horarios.'**
+  String get stopArrivalApiUnavailable;
 
   /// No description provided for @stopDetailOffline.
   ///
@@ -1015,6 +1045,138 @@ abstract class AppLocalizations {
   /// **'Ajustes'**
   String get settingsScreenTitle;
 
+  /// No description provided for @ticketsTitle.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Tickets y colaboración'**
+  String get ticketsTitle;
+
+  /// No description provided for @ticketsSettingsDescription.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Compartí una idea o contá cómo querés aportar.'**
+  String get ticketsSettingsDescription;
+
+  /// No description provided for @ticketsIntro.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'¿Tenés una idea o podés aportar algo a Rumbo? Contanos y lo revisamos.'**
+  String get ticketsIntro;
+
+  /// No description provided for @ticketsArea.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Área'**
+  String get ticketsArea;
+
+  /// No description provided for @ticketsAreaIdea.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Idea o mejora'**
+  String get ticketsAreaIdea;
+
+  /// No description provided for @ticketsAreaTransportData.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Datos de transporte'**
+  String get ticketsAreaTransportData;
+
+  /// No description provided for @ticketsAreaDesign.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Diseño y accesibilidad'**
+  String get ticketsAreaDesign;
+
+  /// No description provided for @ticketsAreaDevelopment.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Desarrollo'**
+  String get ticketsAreaDevelopment;
+
+  /// No description provided for @ticketsAreaTesting.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Pruebas y validación'**
+  String get ticketsAreaTesting;
+
+  /// No description provided for @ticketsAreaOther.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Otra'**
+  String get ticketsAreaOther;
+
+  /// No description provided for @ticketsMessage.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Tu propuesta'**
+  String get ticketsMessage;
+
+  /// No description provided for @ticketsMessageHint.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'¿Qué te gustaría mejorar o aportar?'**
+  String get ticketsMessageHint;
+
+  /// No description provided for @ticketsMessageRequired.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Contanos brevemente tu propuesta.'**
+  String get ticketsMessageRequired;
+
+  /// No description provided for @ticketsContactOptional.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Tu correo para responderte (opcional)'**
+  String get ticketsContactOptional;
+
+  /// No description provided for @ticketsContactHint.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'nombre@ejemplo.com'**
+  String get ticketsContactHint;
+
+  /// No description provided for @ticketsContactInvalid.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Revisá el formato del correo.'**
+  String get ticketsContactInvalid;
+
+  /// No description provided for @ticketsEmailDisclosure.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Al tocar el botón se abrirá tu app de correo con un borrador dirigido al creador de Rumbo. Revisalo y envialo desde ahí; Rumbo no envía ni guarda el ticket por sí sola.'**
+  String get ticketsEmailDisclosure;
+
+  /// No description provided for @ticketsPrepareEmail.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Preparar ticket por correo'**
+  String get ticketsPrepareEmail;
+
+  /// No description provided for @ticketsEmailSubject.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Rumbo · Colaboración: {area}'**
+  String ticketsEmailSubject(String area);
+
+  /// No description provided for @ticketsEmailArea.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Área: {area}'**
+  String ticketsEmailArea(String area);
+
+  /// No description provided for @ticketsEmailContact.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Contacto para responder: {email}'**
+  String ticketsEmailContact(String email);
+
+  /// No description provided for @ticketsEmailUnavailable.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'No encontramos una app de correo. Configurá Gmail u otra y probá de nuevo.'**
+  String get ticketsEmailUnavailable;
+
   /// No description provided for @settingsIntro.
   ///
   /// In es_UY, this message translates to:
@@ -1312,7 +1474,7 @@ abstract class AppLocalizations {
   /// No description provided for @transitCounts.
   ///
   /// In es_UY, this message translates to:
-  /// **'{stops} paradas · {routes} líneas'**
+  /// **'{stops, plural, =1{1 parada} other{{stops} paradas}} · {routes, plural, =1{1 línea} other{{routes} líneas}}'**
   String transitCounts(int stops, int routes);
 
   /// No description provided for @transitUpdateNow.
@@ -1756,7 +1918,7 @@ abstract class AppLocalizations {
   /// No description provided for @tripEtaOfficialMinutes.
   ///
   /// In es_UY, this message translates to:
-  /// **'Llega en {minutes} min · Oficial'**
+  /// **'Llega en {minutes} min · API STM (estimado)'**
   String tripEtaOfficialMinutes(int minutes);
 
   /// No description provided for @tripEtaFutureScheduledTime.
@@ -1786,7 +1948,7 @@ abstract class AppLocalizations {
   /// No description provided for @tripEtaNextOfficial.
   ///
   /// In es_UY, this message translates to:
-  /// **'Siguiente ómnibus según STM: llega en {minutes} min · Oficial'**
+  /// **'Siguiente ómnibus según STM: llega en {minutes} min · API STM (estimado)'**
   String tripEtaNextOfficial(int minutes);
 
   /// No description provided for @tripEtaNoNextScheduled.
@@ -1963,6 +2125,42 @@ abstract class AppLocalizations {
   /// In es_UY, this message translates to:
   /// **'Quedan {stops} paradas hasta {stop}'**
   String activeTripStopsRemaining(int stops, String stop);
+
+  /// No description provided for @activeTripStopsRemainingOne.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Queda 1 parada hasta {stop}'**
+  String activeTripStopsRemainingOne(String stop);
+
+  /// No description provided for @activeTripArrived.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Es hora de bajar en {stop}.'**
+  String activeTripArrived(String stop);
+
+  /// No description provided for @activeTripNextStop.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Próxima parada: {stop}'**
+  String activeTripNextStop(String stop);
+
+  /// No description provided for @activeTripBusDetected.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Bus {line} · coche {code}'**
+  String activeTripBusDetected(String line, int code);
+
+  /// No description provided for @activeTripConfirmBus.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Hay varios buses cercanos de la línea {line}. Confirmá cuál estás tomando.'**
+  String activeTripConfirmBus(String line);
+
+  /// No description provided for @activeTripPhoneGpsFallback.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'Ómnibus no identificado; el avance usa el GPS del teléfono cuando hay señal.'**
+  String get activeTripPhoneGpsFallback;
 
   /// No description provided for @activeTripAlertTitle.
   ///

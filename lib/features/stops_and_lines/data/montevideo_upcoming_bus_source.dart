@@ -102,7 +102,7 @@ class MontevideoUpcomingBusSource implements OfficialUpcomingBusArrivalsSource {
     if (value is! Map<String, Object?>) {
       throw const FormatException('Arribo STM inválido.');
     }
-    final busId = _integer(value['busId'], 'busId');
+    final busId = _busCode(value['busId']);
     final lineVariantId = _integer(value['lineVariantId'], 'lineVariantId');
     final line = value['line'];
     if (line is! String || line.trim().isEmpty) {
@@ -160,5 +160,18 @@ class MontevideoUpcomingBusSource implements OfficialUpcomingBusArrivalsSource {
       throw FormatException('Campo STM "$field" inválido.');
     }
     return value.toInt();
+  }
+
+  /// La API real devuelve `busId` como `"empresa:bús"` (por ejemplo
+  /// `"10:53"`), aunque las capturas históricas usan un entero. El código de
+  /// la unidad es la parte que coincide con `codigoBus` en `/api/buses`.
+  int _busCode(Object? value) {
+    if (value is num) return _integer(value, 'busId');
+    if (value is String) {
+      final match = RegExp(r'^\s*(?:\d+\s*:\s*)?(\d+)\s*$').firstMatch(value);
+      final parsed = match == null ? null : int.tryParse(match.group(1)!);
+      if (parsed != null) return parsed;
+    }
+    throw const FormatException('Campo STM "busId" inválido.');
   }
 }
