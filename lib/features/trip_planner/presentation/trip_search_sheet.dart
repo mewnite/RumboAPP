@@ -656,14 +656,11 @@ class _TripSearchSheetState extends State<TripSearchSheet> {
                           labelText: l10n.tripOriginLabel,
                           helperText:
                               _origin?.isCurrentLocation == true &&
+                                  _origin?.isApproximate == true &&
                                   _origin?.accuracyMeters != null
-                              ? _origin!.isApproximate
-                                    ? l10n.tripLocationAccuracyApproximate(
-                                        _origin!.accuracyMeters!.round(),
-                                      )
-                                    : l10n.tripLocationAccuracy(
-                                        _origin!.accuracyMeters!.round(),
-                                      )
+                              ? l10n.tripLocationAccuracyApproximate(
+                                  _origin!.accuracyMeters!.round(),
+                                )
                               : null,
                           suffixIcon: IconButton(
                             tooltip: l10n.tripUseCurrentLocation,
@@ -734,7 +731,7 @@ class _TripSearchSheetState extends State<TripSearchSheet> {
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
-                  l10n.tripSearchError(_searchError.toString()),
+                  l10n.tripSearchError(_friendlyUserError(_searchError!, l10n)),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               )
@@ -979,7 +976,9 @@ class _TripSearchSheetState extends State<TripSearchSheet> {
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: _PlanErrorCard(
-                  message: l10n.tripPlanError(_planError.toString()),
+                  message: l10n.tripPlanError(
+                    _friendlyUserError(_planError!, l10n),
+                  ),
                   onRetry: _findPlans,
                 ),
               ),
@@ -1224,6 +1223,23 @@ int _walkingMinutes(TripPlan plan) {
 
   final defaultSpeed = const PlannerConfig().walkingSpeedMetersPerSecond;
   return (plan.totalWalkingMeters / defaultSpeed / 60).ceil();
+}
+
+String _friendlyUserError(Object error, AppLocalizations l10n) {
+  final raw = error.toString().toLowerCase();
+  if (raw.contains('timeout') || raw.contains('timed out')) {
+    return l10n.searchPlacesServiceError;
+  }
+  if (raw.contains('socket') ||
+      raw.contains('network') ||
+      raw.contains('failed host lookup') ||
+      raw.contains('connection')) {
+    return l10n.searchPlacesOfflineError;
+  }
+  if (raw.contains('http') || raw.contains('502') || raw.contains('503')) {
+    return l10n.searchPlacesServiceError;
+  }
+  return l10n.searchPlacesServiceError;
 }
 
 String _clock(DateTime time) =>

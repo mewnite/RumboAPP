@@ -299,84 +299,85 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
             ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.transitDiagnosticsTitle,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: onSurface,
+            if (kDebugMode)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.transitDiagnosticsTitle,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: onSurface,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${l10n.walkingRedTitle}: '
-                      '${_redStatusText(l10n, redStatus)}',
-                      style: bodyStyle,
-                    ),
-                    const SizedBox(height: 8),
-                    localTransitStatus.when(
-                      loading: () => Text(
-                        l10n.transitDiagnosticsLoading,
+                      const SizedBox(height: 8),
+                      Text(
+                        '${l10n.walkingRedTitle}: '
+                        '${_redStatusText(l10n, redStatus)}',
+                        style: bodyStyle,
+                      ),
+                      const SizedBox(height: 8),
+                      localTransitStatus.when(
+                        loading: () => Text(
+                          l10n.transitDiagnosticsLoading,
+                          style: secondaryBodyStyle,
+                        ),
+                        error: (error, stackTrace) => Text(
+                          l10n.settingsLoadError,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
+                        data: (status) {
+                          final database = status.database;
+                          final validUntil = database.feedValidUntil;
+                          final lastCheck = status.lastCheckMilliseconds;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${l10n.transitVersionLabel}: '
+                                '${database.feedVersion ?? l10n.transitUnknownValue}',
+                                style: bodyStyle,
+                              ),
+                              Text(
+                                '${l10n.transitValidityLabel}: '
+                                '${validUntil == null ? l10n.transitUnknownValue : _formatDate(validUntil)}',
+                                style: bodyStyle,
+                              ),
+                              Text(
+                                '${l10n.transitSchemaVersionLabel}: '
+                                '${database.schemaVersion}',
+                                style: bodyStyle,
+                              ),
+                              Text(
+                                '${l10n.transitDbSizeLabel}: '
+                                '${_formatDatabaseSize(database.fileSizeBytes, l10n)}',
+                                style: bodyStyle,
+                              ),
+                              Text(
+                                '${l10n.transitVariantsWithIdLabel}: '
+                                '${database.variantsWithExternalId}/${database.variantCount}',
+                                style: bodyStyle,
+                              ),
+                              Text(
+                                '${l10n.transitLastCheckLabel}: '
+                                '${lastCheck == null ? l10n.transitUpdatedAtNone : _formatDateTime(DateTime.fromMillisecondsSinceEpoch(lastCheck))}',
+                                style: secondaryBodyStyle,
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.transitDiagnosticsLocalNotice,
                         style: secondaryBodyStyle,
                       ),
-                      error: (error, stackTrace) => Text(
-                        l10n.settingsLoadError,
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
-                      data: (status) {
-                        final database = status.database;
-                        final validUntil = database.feedValidUntil;
-                        final lastCheck = status.lastCheckMilliseconds;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${l10n.transitVersionLabel}: '
-                              '${database.feedVersion ?? l10n.transitUnknownValue}',
-                              style: bodyStyle,
-                            ),
-                            Text(
-                              '${l10n.transitValidityLabel}: '
-                              '${validUntil == null ? l10n.transitUnknownValue : _formatDate(validUntil)}',
-                              style: bodyStyle,
-                            ),
-                            Text(
-                              '${l10n.transitSchemaVersionLabel}: '
-                              '${database.schemaVersion}',
-                              style: bodyStyle,
-                            ),
-                            Text(
-                              '${l10n.transitDbSizeLabel}: '
-                              '${_formatDatabaseSize(database.fileSizeBytes, l10n)}',
-                              style: bodyStyle,
-                            ),
-                            Text(
-                              '${l10n.transitVariantsWithIdLabel}: '
-                              '${database.variantsWithExternalId}/${database.variantCount}',
-                              style: bodyStyle,
-                            ),
-                            Text(
-                              '${l10n.transitLastCheckLabel}: '
-                              '${lastCheck == null ? l10n.transitUpdatedAtNone : _formatDateTime(DateTime.fromMillisecondsSinceEpoch(lastCheck))}',
-                              style: secondaryBodyStyle,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      l10n.transitDiagnosticsLocalNotice,
-                      style: secondaryBodyStyle,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
             if (kDebugMode)
               Card(
                 child: ListTile(

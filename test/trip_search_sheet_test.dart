@@ -74,7 +74,7 @@ void main() {
           ?.text,
       destination.name,
     );
-    expect(find.text('Precisión informada: ±18 m'), findsOneWidget);
+    expect(find.text('Precisión informada: ±18 m'), findsNothing);
     expect(find.byKey(const ValueKey('trip-location-status')), findsNothing);
 
     await tester.ensureVisible(find.text('Buscar ómnibus'));

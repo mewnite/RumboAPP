@@ -475,13 +475,15 @@
       }
     }
   },
+  "searchPlacesServiceError": "El servicio no está disponible en este momento. Probá de nuevo en unos instantes.",
+  "searchPlacesOfflineError": "No tenés conexión a internet. Revisá tu red e intentá de nuevo.",
   "tripShowTrips": "Buscar ómnibus",
   "tripSearchingTrips": "Buscando opciones…",
   "tripLocationUnavailable": "Elegí una parada de origen o usá tu ubicación actual.",
   "tripLocationRequestFailed": "No pudimos obtener tu ubicación. Revisá los permisos y los servicios de ubicación e intentá de nuevo.",
   "tripNoTrips": "No encontramos viajes con los horarios disponibles.",
   "tripStaticScheduleNotice": "Opciones basadas en horarios programados; no son arribos en vivo.",
-  "tripOfficialDataUnavailable": "El GTFS oficial todavía no está disponible. Iniciá el proxy local y reintentá la actualización.",
+  "tripOfficialDataUnavailable": "Todavía no hay datos de horarios disponibles. Revisá tu conexión y reintentá la actualización.",
   "tripOriginRequired": "Elegí una parada de origen o activá tu ubicación desde el mapa.",
   "tripGeocodingConsentTitle": "Buscar lugares en línea",
   "tripGeocodingConsentBody": "Para encontrar shoppings, terminales y otros lugares, se enviará el texto que escribiste al servicio de búsqueda. El proveedor verá la consulta y la IP de conexión; tu ubicación GPS no se envía.",

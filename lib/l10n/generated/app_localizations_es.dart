@@ -955,6 +955,14 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get searchPlacesServiceError =>
+      'El servicio no está disponible en este momento. Probá de nuevo en unos instantes.';
+
+  @override
+  String get searchPlacesOfflineError =>
+      'No tenés conexión a internet. Revisá tu red e intentá de nuevo.';
+
+  @override
   String get tripShowTrips => 'Buscar ómnibus';
 
   @override
@@ -978,7 +986,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tripOfficialDataUnavailable =>
-      'El GTFS oficial todavía no está disponible. Iniciá el proxy local y reintentá la actualización.';
+      'Todavía no hay datos de horarios disponibles. Revisá tu conexión y reintentá la actualización.';
 
   @override
   String get tripOriginRequired =>
@@ -2441,6 +2449,14 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
   }
 
   @override
+  String get searchPlacesServiceError =>
+      'El servicio no está disponible en este momento. Probá de nuevo en unos instantes.';
+
+  @override
+  String get searchPlacesOfflineError =>
+      'No tenés conexión a internet. Revisá tu red e intentá de nuevo.';
+
+  @override
   String get tripShowTrips => 'Buscar ómnibus';
 
   @override
@@ -2464,7 +2480,7 @@ class AppLocalizationsEsUy extends AppLocalizationsEs {
 
   @override
   String get tripOfficialDataUnavailable =>
-      'El GTFS oficial todavía no está disponible. Iniciá el proxy local y reintentá la actualización.';
+      'Todavía no hay datos de horarios disponibles. Revisá tu conexión y reintentá la actualización.';
 
   @override
   String get tripOriginRequired =>

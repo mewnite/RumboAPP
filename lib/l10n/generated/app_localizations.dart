@@ -1705,6 +1705,18 @@ abstract class AppLocalizations {
   /// **'No se pudo buscar: {error}'**
   String tripSearchError(String error);
 
+  /// No description provided for @searchPlacesServiceError.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'El servicio no está disponible en este momento. Probá de nuevo en unos instantes.'**
+  String get searchPlacesServiceError;
+
+  /// No description provided for @searchPlacesOfflineError.
+  ///
+  /// In es_UY, this message translates to:
+  /// **'No tenés conexión a internet. Revisá tu red e intentá de nuevo.'**
+  String get searchPlacesOfflineError;
+
   /// No description provided for @tripShowTrips.
   ///
   /// In es_UY, this message translates to:
@@ -1744,7 +1756,7 @@ abstract class AppLocalizations {
   /// No description provided for @tripOfficialDataUnavailable.
   ///
   /// In es_UY, this message translates to:
-  /// **'El GTFS oficial todavía no está disponible. Iniciá el proxy local y reintentá la actualización.'**
+  /// **'Todavía no hay datos de horarios disponibles. Revisá tu conexión y reintentá la actualización.'**
   String get tripOfficialDataUnavailable;
 
   /// No description provided for @tripOriginRequired.
